@@ -1,75 +1,65 @@
 # Translation Data Contract
 
-Version 1 is a small reference contract, not a requirement to replace a working PO/TSV/game-specific format.
-An adapter may use another representation if it preserves these semantics and validates them.
+Version 1 defines a lightweight reference contract rather than forcing replacement of working PO, TSV, or game-specific formats. Any project adapter may use an alternative representation as long as these semantics and validation invariants are preserved.
 
-## Reference JSON
+## 1. Reference JSON Schema
 
-The fields below document the baseline reference schema. This documentation migration does not install its example catalog or validator. The existing project format and actual tools remain defined in [TRANSLATING](../TRANSLATING.md); map equivalent fields rather than renaming existing IDs or converting catalogs merely to match this table.
-UTF-8 JSON is used; duplicate object keys are errors. IDs are opaque strings, including leading zeros.
+The fields below describe the baseline reference schema. Actual catalogs and validators for this project remain defined in [TRANSLATING.md](../TRANSLATING.md); map equivalent fields rather than renaming existing IDs or converting catalogs solely to match this table. Encoding is UTF-8 JSON with duplicate object keys rejected as errors. IDs are opaque strings (including leading zeros).
+
+### Root Fields
 
 | Root field | Meaning |
-|---|---|
-| `schema_version` | Integer 1; incompatible changes increment this |
-| `locale` | Explicit hyphenated target locale; reference syntax: 2-8 ASCII letters, then optional 1-8 alphanumeric subtags; no underscore/whitespace |
-| `source_revision` | Nonempty source extraction/build reference |
+| --- | --- |
+| `schema_version` | Integer `1`; incremented on incompatible changes |
+| `locale` | Explicit hyphenated target locale (2–8 ASCII letters plus optional 1–8 alphanumeric subtags; no underscores or whitespace) |
+| `source_revision` | Non-empty source extraction or build reference |
 | `strings` | Array of entries with unique IDs within the catalog |
 
+### Entry Fields
+
 | Entry field | Meaning |
-|---|---|
-| `id` | Stable opaque string; resource-qualified if necessary |
-| `resource` | Source resource/locator, not an unstable row number alone |
-| `context` | Screen, speaker/scene and meaning information |
+| --- | --- |
+| `id` | Stable opaque string (resource-qualified if needed) |
+| `resource` | Source resource/locator, never an unstable row number alone |
+| `context` | Screen, speaker/scene, and usage notes (may start empty, completed before approving ambiguous entries) |
 | `text_role` | `story`, `dialogue`, `other`, or `unknown` |
 | `source` | Exact decoded source text |
-| `source_sha256` | SHA-256 of exact source UTF-8 bytes, with no trimming/normalization |
-| `target` | String, or JSON null only for untranslated entries |
-| `disposition` | `translated`, `intentional_empty`, `keep_source`, `untranslated` |
-| `review` | `draft`, `needs_review`, `reviewed`, `in_game_verified` |
-| `review_source_sha256` | Source fingerprint reviewed; nullable before review |
-| `reason` | Explanation for empty/keep-source/uncertain decisions; string |
+| `source_sha256` | SHA-256 of exact UTF-8 source bytes without trimming or normalization |
+| `target` | Translated string, or JSON `null` only for untranslated entries |
+| `disposition` | `translated`, `intentional_empty`, `keep_source`, or `untranslated` |
+| `review` | `draft`, `needs_review`, `reviewed`, or `in_game_verified` |
+| `review_source_sha256` | Reviewed source fingerprint (`null` before review) |
+| `reason` | Explanation for empty, keep-source, or uncertain decisions |
 
-The baseline reference validator rejects unknown keys to expose misspellings; this does not describe an automatically installed project check. A project extension must version/document its adapter rather than silently dropping fields.
-`context` may be empty in an initial extraction but should be completed before ambiguous text is approved.
+Project extensions must be versioned and documented in the adapter rather than silently dropping unknown fields.
 
-## Disposition and review invariants
+## 2. Disposition and Review Invariants
 
-- `untranslated`: target is null; review is `draft` or `needs_review`.
-- `translated`: target is nonempty and not whitespace-only. An unchanged target should normally be `keep_source`.
-- `intentional_empty`: target is exactly empty and reason is nonempty; confirm the runtime behavior.
-- `keep_source`: target exactly equals source and reason is nonempty.
-- `reviewed` and `in_game_verified`: review fingerprint equals current source fingerprint.
-- `in_game_verified` additionally requires an external G3 evidence record; the catalog label alone is not proof.
-- Release data requires a nonempty catalog, a reviewed disposition and a known text role for every included entry. An empty draft is allowed; report an unused module as not_applicable instead of passing empty release data.
+- `untranslated`: `target` is `null`; `review` is `draft` or `needs_review`.
+- `translated`: `target` is non-empty and not whitespace-only (an unchanged target normally uses `keep_source`).
+- `intentional_empty`: `target` is `""` and `reason` is non-empty, with confirmed runtime behavior.
+- `keep_source`: `target` equals `source` exactly and `reason` is non-empty.
+- `reviewed` / `in_game_verified`: `review_source_sha256` matches the current `source_sha256`; `in_game_verified` additionally requires an external G3 evidence record.
+- **Release readiness**: every included entry in a non-empty release catalog must have a reviewed disposition and a known `text_role` (report unused modules as `not_applicable`). Never equate a copied source string, missing record, `null`, and an intentionally empty string.
 
-The baseline reference `--release` flag checks data eligibility, not G2-G4 completion or external evidence authenticity; it is not a new CLI entry point in this project.
-Do not treat a copied source string, a missing record, null and an intentionally empty target as equivalent.
+## 3. Stable IDs and Re-extraction
 
-## Stable IDs and re-extraction
+- Prefer namespaced engine resource IDs; when a game lacks native IDs, maintain an explicit stable mapping documenting how moves and duplicates are handled. Never derive identity solely from translation text, source text, or row index.
+- Merge on stable ID, then compare `source_sha256`, context, speaker, token grammar, and layout constraints. On changes, keep existing translations as drafts, set `needs_review`, and retain the prior review fingerprint for history.
+- Editing a target or changing the applicable language policy resets affected review and runtime evidence.
+- New IDs start `untranslated`; removed IDs move to retired history rather than being silently reassigned. Preserve duplicates with distinct meanings and document intentional linked groups. Extraction timestamps serve as provenance, never as a substitute for content hashes.
 
-Prefer engine resource IDs with a namespace. If the game lacks IDs, maintain an explicit stable mapping; record how moves/duplicates are reconciled.
-Do not derive identity solely from the current translation, source text or row number.
-Merge by stable identity, then compare source fingerprints and relevant context/constraints.
-Preserve translations as drafts on changes, set `needs_review`, and retain the old review fingerprint for history.
-Any context, speaker, token grammar or layout constraint change also invalidates affected review even if source text is unchanged.
-Editing a target or changing its applicable language policy resets affected review and runtime evidence. The reference checker verifies source binding, not the authenticity of a review decision; use version control and build-bound evidence for target changes.
-New IDs start untranslated. Removed IDs become retired records/history, not silently reassigned IDs.
-Ambiguous matches require explicit review. Preserve duplicates with different meanings and document intentional linked groups.
-Extraction timestamps are provenance, not a substitute for content fingerprints.
+## 4. Serialization and Game Adapters
 
-## Serialization and game adapter
+- Document quoting, embedded tabs/newlines, BOM, line endings, and spreadsheet round-tripping if CSV/TSV is used.
+- Keep source catalog encoding separate from runtime game encoding; conversion must be strict and never silently substitute `?` or drop characters.
+- Adapters define byte/code-unit/glyph/pixel limits, terminator inclusion, markup grammar, escapes, and placeholder order, validating syntax against the actual grammar while preserving literal whitespace unless proven non-semantic.
+- Represent plural/gender/select forms and linked resources as explicit extensions rather than flattening into one ambiguous string. Track cross-catalog namespaces in the project validator.
 
-Document CSV/TSV quoting, embedded tabs/newlines, BOM, line endings and spreadsheet import/export if those formats are supported.
-Keep translation source encoding separate from runtime encoding; conversion is strict and never silently substitutes `?` or drops characters.
-An adapter defines byte/code-unit/glyph/pixel limits, terminator inclusion, markup grammar, escapes and placeholder ordering rules.
-Validate syntax by the actual grammar rather than one universal regular expression. Preserve literal whitespace unless verified nonsemantic.
-Represent plural/gender/select forms and linked resources as explicit extensions when required; do not flatten them into one ambiguous string.
-Track cross-catalog ID namespaces in the project validator; the reference validator checks one catalog at a time.
+## 5. Language Policies
 
-## Language policies
+Generic tooling dispatches language policies outside engine logic. The reference policy applies [locales/zh-CN/STYLE.md](../locales/zh-CN/STYLE.md) to `zh` and hyphenated `zh-*` locales (case-insensitive, e.g., `zh-CN`, `zh-TW`, `zh-HK`, `zh-Hans-CN`).
 
-Generic validation dispatches language policy separately from engine logic. The reference implementation applies the [Chinese punctuation rule](../locales/zh-CN/STYLE.md) to primary language `zh` and hyphenated `zh-*` variants, case-insensitively (for example zh-CN, zh-TW, zh-HK and zh-Hans-CN). The locale syntax check is a small profile, not full registry validation; other locale systems require an explicit adapter.
-The style is a personal baseline preference, not a property of all Chinese software or another language.
-Text role follows meaning, not filename: a subtitle may be dialogue, narration or a system message.
-For markup/control-code resources, an adapter must supply verified visible-text spans before punctuation checks. The reference validator operates on plain display text; detected markup-like syntax, ambiguous numeric/ASCII-word terminal dots and unbalanced quotes produce `zh_style_review` findings, not a silent pass. A human/adapter must resolve these with evidence; the reference CLI has no blanket ignore switch. This heuristic is not a game-markup parser.
-Split mixed story/dialogue/system records into mapped role-specific spans for review; never mark an entire mixed resource as story merely to exempt its UI text. Independent newline-separated messages need separate spans; display wrapping alone does not start a new sentence.
+- `text_role` follows semantic content rather than filename (e.g., subtitles can be dialogue, narration, or system messages).
+- For markup/control-code strings, adapters must extract verified visible-text spans before punctuation checks; detected markup, ambiguous ASCII trailing dots, or unbalanced quotes produce `zh_style_review` findings for human/adapter resolution.
+- Split mixed narrative/UI strings into role-specific spans rather than marking an entire mixed resource as `story`. Separate independent newline-delimited messages into distinct spans while keeping visual line wraps within the same sentence.

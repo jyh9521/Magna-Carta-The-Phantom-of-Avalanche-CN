@@ -1,38 +1,36 @@
-# 带缩放的模型世界变换：复验后的相位修正
+# 带缩放模型世界变换的相位修正（2026-10-19）
 
-2026-10-19。玩家复验上一轮后报告：左下暗条；走动仍眼球外突。
-原“补齐刚性renderer”仅覆盖一种可能路径，没有解决本次实机症状。
+玩家复验上一轮后反馈两项现象：左下角出现暗条，走动时人物眼球仍会外突。上一轮“补齐刚性 renderer”仅覆盖其中一条路径，并未解决带缩放部件的分离问题。
 
-## Verified：玩家日志与旧生产分支
+## 1. 现场日志与根因分析
 
-本轮开始立即保留runtime/cache/profile.log到build/affine-world-repair/player-profile.log。
-日志没有MOTION60_RIGID_APPLIED，因此不能据上轮自有双renderer回放断言眼球走刚性路径。
-多个窗口draws=480、world_draws=240、world_skipped=240；另有draws=540、world_skipped=300。
-骨骼已在中间相位，世界变换仍大量旁路。按现有absoluteHook的分支，这些world未通过rigid守卫。
-world_skipped不记录具体矩阵，不能据此把眼模型ID或某个缩放值写成实测。
+开始排查前先将 `runtime/cache/profile.log` 备份至 `build/affine-world-repair/player-profile.log`：
 
-原世界变换只接受近单位尺度proper rigid矩阵，骨骼则早已接受缩放、剪切与反射。
-故同为蒙皮对象时，身体可插值，带缩放的部件world仍显示当前原生tick；
-补另一rigid renderer的入口并不改变这个旁路。
+- 日志中未出现 `MOTION60_RIGID_APPLIED`，说明不能依据上一轮双 renderer 夹具推断眼球走了刚性路径。
+- 多个统计窗口记录到 `draws=480, world_draws=240, world_skipped=240` 及 `draws=540, world_skipped=300`：骨骼已处于插值中间相位，但大量世界变换因未通过 rigid 守卫而被旁路。
+- **根因**：此前世界变换轨迹只接受近单位尺度的 proper rigid 矩阵，而骨骼分支早已支持缩放、剪切与反射。同属蒙皮对象时，身体完成插值而带缩放部件的 world 矩阵仍停留在当前原生 tick，从而在移动时产生分离。
 
-## 反馈回路
+> [!NOTE]
+> `world_skipped` 不输出具体矩阵数值，无法仅从日志确认具体眼球模型 ID 或缩放系数。
 
-增强rigid_motion_fixture的--affine-skin：两对象都走真实安装的skin vtable入口，
-同一逻辑时钟；部件世界矩阵含0.5尺度，局部坐标相应补偿，两个原生端点恰好重合。
-旧生产代码在tick起点输出body=0、part=20，退出1。
-新代码遍历0..32余数相位，部件与身体始终相等，世界尺度和原生pose/world按字节恢复。
---reflected-skin还覆盖负X尺度；对象缓冲后紧贴NOACCESS页，检查布局边界。
-这里的0.5是自有复现输入，不是玩家眼球模型的已测参数。
+## 2. 复现夹具与修复实现
 
-## 修正
+### 最小复现夹具
 
-TransformTrack新增sampleAffine，仅供模型世界轨迹使用；保留原sample的rigid守卫和所有相机行为。
-复用已验证的极分解／稳定反射插值，保留缩放、剪切、手性、同tick稳定性、切场景与追帧保护。
-奇异、非仿射、非有限或病态矩阵仍原样旁路；不把相机改成可缩放矩阵。
-皮肤骨骼、模型world和相机仍用同一33ms余数，不改游戏逻辑计时、事件、碰撞、存档。
-新增一次性MOTION60_AFFINE_WORLD_APPLIED记录实际命中骨骼数，不输出姿态数组或对象地址。
+在 `rigid_motion_fixture` 中新增 `--affine-skin` 与 `--reflected-skin`：
 
-## 验证与复验入口
+- 两个对象共用真实安装的 skin 虚表入口与同一逻辑时钟；部件世界矩阵带有 `0.5` 尺度（局部坐标做对应补偿，两个原生端点精确重合，该 `0.5` 仅为复现参数）。
+- **修复前**：在 tick 起点输出 `body=0, part=20`，退出码 `1`。
+- **修复后**：遍历 `0..32` 全部余数相位，部件与身体始终对齐，世界尺度与原生 pose/world 逐字节恢复；`--reflected-skin` 覆盖负 X 尺度，且对象缓冲区紧贴 `NOACCESS` 页以校验内存边界。
+
+### 生产代码改动
+
+- `TransformTrack` 新增 `sampleAffine`（仅供模型世界轨迹使用），复用已验证的极分解与稳定反射插值，保留缩放、剪切、手性、同 tick 稳定性及切场景/追帧保护。
+- 保留原 `sample` 的 rigid 守卫与全部相机行为，不将相机改为可缩放矩阵；奇异、非仿射、非有限或病态矩阵仍原样旁路。
+- 骨骼、模型世界变换与相机继续共用同一 33 ms 余数相位，不改动逻辑计时、事件、碰撞或存档。
+- 新增一次性日志 `MOTION60_AFFINE_WORLD_APPLIED` 记录命中骨骼数（不输出姿态数组或对象地址）。
+
+## 3. 验证与复验入口
 
 ```powershell
 cmake --build build/native --config Release --target rigid_motion_fixture motion60_fixture render_timeline_fixture
@@ -41,9 +39,6 @@ build/native/Release/rigid_motion_fixture.exe --reflected-skin
 build/native/Release/render_timeline_fixture.exe
 ```
 
-数学夹具2309检查，蒙皮/刚性/缩放/反射钩子及SEH/三slot恢复通过。
-在独立源码副本恢复三个原文件后重新构建，重新出现body0/part20，活动源码保留修正版。
-
-High-confidence deduction：该缺口解释了移动时身体与带缩放部件分离，和本次日志旁路相符；
-但实际眼部归属和新模块最终画面仍以玩家复验为准。直接使用原runtime/Play.cmd，保留现有设置。
-不让玩家另找测试包，也不把自动回放称为眼球实机已通过。
+- 数学夹具 2,309 项检查全部通过，蒙皮/刚性/缩放/反射钩子及 SEH / 三槽恢复均通过。
+- 在独立源码副本中恢复三个原文件重编后，重新复现 `body=0 / part=20` 失败，确认回归有效。
+- **验证边界**：该机制高度吻合移动时带缩放部件与身体分离的现象，但眼球实际归属与最终画面表现仍以玩家使用原 `runtime/Play.cmd` 实机复验为准。

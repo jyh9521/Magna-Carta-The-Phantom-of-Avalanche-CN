@@ -1,21 +1,18 @@
 # 地图与自由视角接入调查
 
-## Verified
+> [!NOTE]
+> 2026-10-14 起第一帧实例投影、区域大/小图候选与渲染层环绕视角候选均已实现，最新进展详见 [区域地图候选](MAP_OVERLAY_CANDIDATE.md) 与 [环绕视角候选](FREE_VIEW_CANDIDATE.md)。本文保留早期格式调研起点。
 
-安装样本存在176个MAP/*.wrd、597个Field/*.fld、99个Camera/*.cam。REA绑定MCAlpha SHA-256 5c701de93af6267b959c49e6927bee525bc0f3c68c8c6f51413515d13809d427，地图加载器RVA2a723使用Map\\%04d.wrd；头资源加载器190ff读取108字节头，104字段为纹理数，随后逐纹理12字节字段、28字节记录和dimension²×3像素。资源流接256字节保留区，再进入静态网格、索引、动画变换和尾表。
+## 1. WRD 地图格式首轮解析
 
-原加载器为顶点缓冲读取count×stride，实际受支持样本stride均为28；三角索引为3×u16，动画矩阵64字节。纹理变体计数来自1a190，按材质ID统计相同纹理条目。tools/resource_wrd.py只读解析，并严格验证版本、长度、计数、索引和完整EOF；169个1.400000文件均完整消费。7个1.300000版本显式拒绝，不将试解析失败判为游戏资源损坏。
+- 安装样本含 176 个 `MAP/*.wrd`、597 个 `Field/*.fld`、99 个 `Camera/*.cam`。
+- `MCAlpha.dll`（SHA-256 `5c701de93af6267b959c49e6927bee525bc0f3c68c8c6f51413515d13809d427`）地图加载器 RVA `2a723` 读取 `Map\%04d.wrd`；头加载器 `190ff` 读 108 字节头（`+104` 为纹理数），随后逐纹理读 12 字节字段、28 字节记录与 `dimension² × 3` 像素，接 256 字节保留区后进入静态网格（顶点 `stride=28`）、三角索引（`3 × u16`）、64 字节动画矩阵与尾表（纹理变体计数见 `1a190`）。
+- `tools/resource_wrd.py` 只读解析并通过全部 169 份 `1.400000` 版本文件（初轮显式拒绝 7 份 `1.300000` 文件）；新增 8 项格式回归，`0009.wrd` 解析得 1,939 顶点、694 三角形。
 
-新增8项格式回归涵盖截断、未知版本、尾数据、stride、越界索引及非有限坐标。0009.wrd受控输出为1939顶点、694三角；预览不是可行走地图。
+```powershell
+python tools/resource_wrd.py --input build/disc-gate-game/MAP/0009.wrd --output build/map-research/0009.json --preview build/map-research/0009.svg
+```
 
-## High-confidence deduction / Unverified
+## 2. 早期开放问题
 
-顶点前12字节按XYZ预览，全样本有限性检查通过，尚未按渲染声明逐类核实。XY地面方向在原生角色朝向代码已确认，但静态网格的绑定/实例变换、楼层、碰撞与区域连接尚未应用。因此原始网格投影只用于调查，不标记为游戏大地图或小地图完成，不显示虚构任务标记。
-
-完整动作候选已识别activeCamera+80视图矩阵和Driver LoadMatrix/Multiply槽；自由视角可以研究渲染层接入，但还须处理原相机剔除、角色绘制恢复、探索/剧情/战斗切换以及输入冲突。尚未加入游戏内自由视角。
-
-下一步依次核实实例变换与可行走数据，再制作独立地图显示和坐标追踪；自由视角保持独立开关，不替换原剧情镜头，不回写存档。
-
-示例：python tools/resource_wrd.py --input build/disc-gate-game/MAP/0009.wrd --output build/map-research/0009.json --preview build/map-research/0009.svg。输出仅为本地生成的研究数据，不提交原游戏地图资源。
-
-2026-10-14后续：第一帧实例投影及区域大/小图只读候选已实现，当前状态以[区域地图候选](MAP_OVERLAY_CANDIDATE.md)为准；前述“尚未应用/未接入”为研究起点，不扩展为导航或所有场景验收。环绕视角独立候选见FREE_VIEW_CANDIDATE.md。
+初轮原始网格预览尚未应用实例变换、楼层分离、碰撞与区域连接，不可直接当作可行走地图；自由视角渲染层接入需额外处理原相机剔除、角色恢复与探索/剧情/战斗切换。

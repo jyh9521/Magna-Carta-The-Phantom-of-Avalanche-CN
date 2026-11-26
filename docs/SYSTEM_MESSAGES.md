@@ -1,16 +1,14 @@
-# 系统提示Unicode候选
+# 系统提示 Unicode 适配候选
 
-9处源字段对应6种消息：OBS槽/图片索引错误、存档损坏、存档版本不符、队伍对象缺失与跟随摄像机通知。语言数据在`locales/zh-CN/system-message-plans.json`；通用匹配、编码和导入表适配在`src/runtime/system_messages.*`，不把中文私有字槽交给MessageBoxA。
+9 处源字段对应 6 类系统消息：OBS 槽/图片索引错误、存档损坏、存档版本不符、队伍对象缺失以及跟随摄像机通知。语言数据位于 `locales/zh-CN/system-message-plans.json`，通用匹配、编码与导入表适配位于 `src/runtime/system_messages.*`，避免将中文私有字槽直接交给 `MessageBoxA`。
 
-## 源绑定与行为
+## 源绑定与运行行为
 
-已验证静态调用：致命消息经MCAlpha的FUN_52001270格式化后调用USER32!MessageBoxA，再由原函数抛出异常。摄像机通知经FUN_52001395至MessageBoxA。致命正文由固定韩文前缀、额外换行和格式化载荷组成；标题由Critical、Magna Carta及`%s - %s`组成。基于反汇编和原始字节记录，不通过执行商业DLL确认。
+静态分析确认：致命消息经 `MCAlpha.dll` 的 `FUN_52001270` 格式化后调用 `USER32!MessageBoxA`，随后由原函数抛出异常；摄像机通知经 `FUN_52001395` 调用 `MessageBoxA`。致命正文由固定韩文前缀、额外换行与格式化载荷组成，标题由 `Critical`、`Magna Carta` 及 `%s - %s` 组成。
 
-构建器锁定原模块SHA-256、大小、9处原字节及终止符，验证格式参数的类型/顺序，重复来源的目标必须一致。生成的语言头只位于build目录，不提交商业模块或完整原始资源。
-
-运行候选默认关闭。显式设置`MC_SYSTEM_MESSAGES=1`时，仅对MCAlpha导入槽启用；通过磁盘文件全SHA-256版本校验后替换MessageBoxA导入为受控分派。未知版本或导入槽缺失退出125，不绕过原启动器的版本锁。未包含语言头的普通构建没有可启用版本。
-
-识别的消息使用显式CP949解码和MessageBoxW显示；窗口句柄、按钮/图标标志和返回值保留。未识别、过长、非法源编码或异常按原参数调用原ANSI接口。原调用者仍决定异常、关闭或继续行为，适配器不吞掉游戏异常。与Core.dll的异常采集分支分开，不改现有采集路线。
+- **构建器校验**：锁定原模块 SHA-256、文件大小、9 处原字节及终止符，校验格式参数的类型与顺序，要求重复来源的目标译文一致。生成的语言头文件仅写入 `build/` 目录，不提交商业模块。
+- **运行开关**：默认关闭，仅在显式设置 `MC_SYSTEM_MESSAGES=1` 时针对 `MCAlpha.dll` 导入槽启用。先校验磁盘文件完整 SHA-256，通过后将 `MessageBoxA` 导入替换为受控分派；未知版本或导入槽缺失时退出 `125`，不绕过启动器版本锁。
+- **Unicode 分派**：已识别消息经显式 CP949 解码后调用 `MessageBoxW` 显示，原样保留窗口句柄、按钮/图标标志与返回值；未识别、过长、非法编码或异常情况回退原 ANSI 接口。异常抛出、关闭或继续流程完全交由原调用者处理，不吞异常，也与 `Core.dll` 异常采集路径隔离。
 
 ```powershell
 python tools/build_system_messages.py --source ORIGINAL_GAME/MCAlpha.dll --plans locales/zh-CN/system-message-plans.json --output NEW_SYSTEM_PACKAGE
@@ -19,18 +17,16 @@ cmake --build NEW_NATIVE_BUILD --config Release --target workspace_profile syste
 NEW_NATIVE_BUILD/Release/system_messages_fixture.exe
 ```
 
-本命令不启动游戏，最后执行的是自建记录器样本，不弹出真实系统消息窗口。
+上述命令执行自建记录器夹具，不启动游戏，也不弹出真实系统弹窗。
 
-## 实测
+## 离线测试结果
 
-- 9处源字段的重复头构建逐字节一致；原MCAlpha始终未改动。
-- 直接分派样本：9条普通消息、9条带致命前缀的消息和1条空标题消息，共19次Unicode记录；未知、附加前缀、过长、非法编码4次保持ANSI返回。句柄、标志和返回值一致。
-- 实际IAT样本：自建DLL以MCAlpha.dll作为隔离样本名，生成与其磁盘SHA匹配的独立规则头，再实际加载自建profile。基线9条+未知消息共10次ANSI；修改后9次Unicode、未知1次ANSI，均退出0。所有UI接口使用自建记录回调，商业DLL和游戏未载入。
-- 自建DLL追加尾部字节的同输入反例被全SHA门禁拒绝，退出125，没有显示窗口。
-- 首次IAT样本复用编译器缓存的LoadLibraryW地址，未命中加载钩子而返回基线。样本改为读取实际导入槽后命中；不能把链接代码存在当作拦截已执行。
+- 9 处源字段的重复头文件构建逐字节一致，原 `MCAlpha.dll` 保持未改。
+- **直接分派夹具**：9 条普通消息、9 条带致命前缀消息与 1 条空标题消息共 19 次 Unicode 记录；未知、附加前缀、过长、非法编码 4 次保持 ANSI 回退，句柄、标志与返回值一致。
+- **真实 IAT 夹具**：以自建 DLL 模拟 `MCAlpha.dll` 并生成匹配摘要的规则头，实际加载自建 profile。基线 9 条 + 未知消息共 10 次 ANSI；修改后 9 次 Unicode + 未知 1 次 ANSI，均退出 `0`。
+- **防篡改反例**：向自建 DLL 追加尾部字节后被全 SHA-256 门禁拦截并退出 `125`。
+- 夹具修正记录：初版测试因编译器缓存 `LoadLibraryW` 地址未能命中导入钩子，改为读取实际导入槽后正常命中。
 
-## 仍待结合全文候选
+## 与全文候选的整合关系
 
-原始单独规则头锁定原MCAlpha摘要79e4c3d6af4afb2b75367a2b26fd8450ad25fa9f738612ea96809e312d33cb6f。后续全文结合版本重新验证全部声明修改、绑定候选摘要并加入1,898字形私有字对解码，详见LOCALE_PACKAGE.md；不能混用两个头/引擎版本。旧存档名字按直接用户决定不处理。实际游戏错误/通知路径和原异常结束行为尚未验收。
-
-本轮未复制候选到安装目录，不修改存档，不启动游戏。
+独立初版规则头锁定原版 `MCAlpha.dll` 摘要 `79e4c3d6af4afb2b75367a2b26fd8450ad25fa9f738612ea96809e312d33cb6f`。后续全文整合版本重新校验了全部声明修改、绑定新候选摘要并加入 1,898 字形私有字对解码，详见 [LOCALE_PACKAGE.md](LOCALE_PACKAGE.md)（两套规则头与引擎版本不可混用）。旧存档角色名按既定方案不作处理；实机错误弹窗与异常退出流程仍待真机验收。

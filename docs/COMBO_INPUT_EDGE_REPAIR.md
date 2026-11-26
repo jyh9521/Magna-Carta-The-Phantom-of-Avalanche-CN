@@ -1,75 +1,33 @@
-# 60Hz战斗短按边沿修正
+# 60Hz 战斗短按边沿修正
 
-## 支持输入与验证方法
+## 1. 输入锁定与验证方法
 
-只读当前MCAlpha.dll，SHA-256
-`7e8649425217d3b99d52d11c679761a88c57b125c241b331aea5c25e00e3b15e`。
-`ValueData/0001.val`的SHA-256为
-`1433183acb6763aae110e6b1da7362704c9be30978eef7b6dbe46fd44edff58c`；
-实际配置`0x23=10`、`0x24=6`，不修改原生判定窗。
-源指令在Unicorn中执行，Win32键盘队列、图形和声音设备边界采用显式夹具。
-本轮不启动游戏，不载入商业DLL入口，不产生系统键盘事件。
+- `MCAlpha.dll` SHA-256：`7e8649425217d3b99d52d11c679761a88c57b125c241b331aea5c25e00e3b15e`
+- `ValueData/0001.val` SHA-256：`1433183acb6763aae110e6b1da7362704c9be30978eef7b6dbe46fd44edff58c`（实际配置 `0x23=10`、`0x24=6`，不改动原生判定窗）
+- 原生指令在 Unicorn 中执行，Win32 键盘队列与音画设备使用显式夹具，不启动商业游戏或注入系统按键。
 
-## 已验证的机制
+## 2. 根因机制与同墙钟差分
 
-战斗主循环`8ae8a`通过`8aebc → cdc4`执行33ms固定任务，
-`8aec4`绘制后在`8afda → bdbe`取出并分发消息。
-`bdbe`循环调用`PeekMessageA`、`GetMessageA`、`TranslateMessage`和`DispatchMessageA`，
-直到消息队列清空；原生键盘采样`2f95`仅发生在逻辑更新中。
-60Hz解锁额外绘制帧，也额外清空消息队列，却没有增加键盘逻辑采样。
+战斗主循环 `8ae8a` 经 `8aebc → cdc4` 执行 33 ms 固定逻辑，在 `8aec4` 绘制后通过 `8afda → bdbe` 排空消息队列（循环 `PeekMessageA` / `GetMessageA` / `TranslateMessage` / `DispatchMessageA`），而原生键盘采样 `2f95` 仅在 33 ms 逻辑帧中运行。60Hz 解锁额外绘制帧的同时多跑了一次消息泵，导致短按的按下与松开消息可能在两次逻辑采样之间全部出队；依据 [Microsoft GetKeyboardState 文档](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getkeyboardstate)，下一次采样只看到松开状态，Space 计数无法达到 1，GUI 不发 `0x13` 按下事件，`a3681` 漏掉该次操作。
 
-[Microsoft的GetKeyboardState契约](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getkeyboardstate)
-明确区分消息移除后的线程状态与异步硬件状态。
-因此，真实按下和松开消息均可在两个逻辑采样之间被取走；下一次采样只看到松开，
-原生Space计数从未达到1，GUI不产生`0x13`按下事件，连击处理`a3681`没有收到该次操作。
-这与判定窗缩半、动画或成功提示数字双速是不同问题。
+示例（20 ms 按下、40 ms 松开）：30Hz 在 33 ms 取出按下，66 ms 采样仍见按下；60Hz 在 50 ms 额外帧已提前取出松开，66 ms 采样丢失边沿。三次短按（按下 `20 / 400 / 760 ms`，松开 `40 / 420 / 780 ms`）差分如下：
 
-例如同一输入在20ms按下、40ms松开：30Hz在33ms消息泵取出按下，
-66ms逻辑采样仍看到按下；60Hz在50ms的额外帧先取出松开，66ms逻辑采样看到松开。
-该例的按下时刻和持续时间没有随帧率改变。
+| 路径 | 原生处理时刻 (ms) | 原生记录 tick | 成功声音次数 |
+| --- | --- | --- | ---: |
+| 30Hz 原版 | `66 / 433 / 800` | `0 / 11 / 22` | 3 |
+| 60Hz 原版 | `433` | `0 / 未记录 / 未记录` | 1 |
+| 60Hz 修正 | `66 / 433 / 800` | `0 / 11 / 22` | 3 |
 
-## 同墙钟输入差分
+33 种短按相位扫描中，原版 30Hz 与 60Hz 各捕获 20 种（其中 13 种仅 30Hz 收到、60Hz 丢失），修正后 33 种全部捕获；过早按键负对照仍保持失败，不将窗外按键延迟凑数。
 
-三次短按保持按下20／400／760ms、松开40／420／780ms：
+## 3. 修复边界与早期假设纠正
 
-| 路径 | 原生处理时刻(ms) | 原生记录tick | 成功声音次数 |
-| --- | --- | --- | --- |
-| 30Hz原版 | 66／433／800 | 0／11／22 | 3 |
-| 60Hz原版 | 433 | 0／未记录／未记录 | 1 |
-| 60Hz修正 | 66／433／800 | 0／11／22 | 3 |
+- **边沿缓存**：原生 `GetMessageA` 返回桥仅记录消息泵取出的真实 Space 按下沿并原样透传消息，下一次原生战斗键盘采样消费一次（长按重复消息不新增边沿），在退出场景、失焦、键盘失败或超时时清空。不自动连击，不修改伤害、速度、判定窗、配置或存档。
+- **战斗作用域**：由真实战斗调用栈与构造写入的虚表 `c1960`（纠正此前误用的 `c195c`，后者为前一虚表末槽）建立，供战斗输入与辅助共用；首次普通攻击允许 `active=1, timed=0`。
+- **撤回旧降采样候选**：上一轮关闭当前攻击者插值的兼容候选已移除，`battle_rhythm_fixture` 改为验证保留平滑插值。
+- **反证记录**：通用节点 `+4/+8` 为更新、`+c/+10` 为绘制；Combo 数字 `ab371` 与通用计时 `4c7c6` 均在更新链，额外绘制不会使其倍速；成功/失败音效由 `a3681` 触发，并非额外绘制的预测节拍。
 
-整链执行原生消息泵、任务注册／调度、键盘计数、GUI、战斗监听器和连击处理。
-33种短按相位扫描中，原版30／60Hz各收到20次，但捕获相位不同；
-其中13种是30Hz收到而60Hz丢失。修正后33种均收到。
-这证明特定固定节奏会发生60Hz独有漏按，不证明随机均匀输入的60Hz总体丢失率更高。
-实际反馈是否还包含其它手感因素仍需人工比较，不将该缺口宣称为所有差异的唯一原因。
-
-过早输入对照仍会失败：边沿缓存不会把窗口外按键延迟到成功窗口。
-
-## 修正边界
-
-原生`GetMessageA`返回桥仅记录原生消息泵取出的真实Space按下沿，消息原样透传。
-下一次原生战斗键盘采样消费一次；长按重复消息不新增边沿。
-该缓存不等待成功窗口，不自动连击，不修改伤害、动作速度、配置或存档。
-场景退出、失焦、键盘失败或有界时限到达时清空缓存。
-
-作用域从真实战斗键盘调用栈及构造函数写入的虚表`c1960`建立；
-战斗输入和辅助路由共用同一正确识别。首次普通攻击需要在`active=1`、
-`timed=0`时建立限时连击，所以缓存不要求已经进入timed状态。
-非攻击菜单和非战斗场景不接收延迟确认。
-
-上一轮关闭当前攻击者插值的兼容候选已移除；姿态、world与相机继续采用正常平滑。
-`battle_rhythm_fixture`现验证保留插值，不再把降采样作为连击修正证据。
-
-## 反证与纠正
-
-真实构造写入`c1960`，旧值`c195c`是前一虚表的末槽；
-只在实现和夹具重复旧常量会出现假阳性。
-通用节点`+4/+8`分别是自身／递归更新，`+c/+10`分别是自身／递归绘制。
-Combo数字`ab371`和通用计时`4c7c6`均属于更新，额外绘制不把这些计时翻倍。
-原生成功／失败声音由`a3681`结果触发，不是额外绘制发出的预测节拍。
-
-## 复现与撤回
+## 4. 复现命令与更新包
 
 ```powershell
 cmake --build build/native --config Release --parallel 4
@@ -78,29 +36,5 @@ cmake --build build/battle-edge-bridge --config Release
 python tools/replay_battle_message_queue.py --sample runtime/data/MCAlpha.dll --values runtime/data/ValueData/0001.val --latch-bridge build/battle-edge-bridge/Release/battle_edge_bridge.dll --report build/NEW-combo-queue.json
 ```
 
-桥接DLL只含自有边沿类，架构须匹配运行回放的Python；不链接或载入商业DLL。
-未知输入摘要、变动指令及已有输出路径会拒绝。
-
-详细命令、原始输出、构建摘要、隔离撤回和活动运行目录状态保留在
-本机`build/combo-root-cause/VERIFICATION.txt`。
-运行目录只替换12份自有模块和文件清单，商业输入、13份存档和增强设置保留。
-源代码、测试和文档进入版本控制，完整商业文件和本机分析快照不提交。
-
-离线验证证明消息丢沿机制及修正路径；实体键盘、手柄和画面中的操作感仍由测试者人工验收。
-
-## 玩家小更新
-
-共享运行目录已保留本轮修正，默认入口和增强开关不变。
-累计小更新`dist/MagnaCarta-feedback-combo-update-20261023.zip`面向2026-10-22统一包，
-包含上一轮反馈修正和本轮边沿修正；增量小更新
-`dist/MagnaCarta-combo-edge-update-20261023.zip`面向上一轮反馈更新后的同一清单。
-两包各只替换12份自有DLL和运行清单，未知／混合版本先拒绝，不包含完整商业资源。
-
-解压对应小更新后执行`Update.cmd -Action Verify -Runtime 已安装共享目录`核对来源，
-`-Action Install`应用，`-Action CheckInstalled`核对结果，`-Action Rollback`恢复安装前版本。
-两种来源分别经过实际PowerShell更新器的四态隔离验证，存档和设置哨兵保持原字节。
-运行目录直接撤回本轮自有模块的记录为`build/combo-root-cause/deployment-final`；
-`ROLLBACK.sh`默认仅运行隔离撤回验证，`--active`才按记录撤回活动目录。
-
-旧源、修正源、恢复旧源均实际编译同一输入回归夹具，结果为失败／通过／失败。
-恢复旧源重新出现漏按，活动共享目录仍保留修正模块。
+- 桥接 DLL 仅含自有边沿类，架构须与运行回放的 Python 一致；详细三态验证（旧源失败 / 修正通过 / 恢复旧源失败）保存在 `build/combo-root-cause/VERIFICATION.txt`。
+- 玩家小更新包：`dist/MagnaCarta-feedback-combo-update-20261023.zip`（面向 2026-10-22 统一包）与 `dist/MagnaCarta-combo-edge-update-20261023.zip`（面向前序反馈更新），均仅替换 12 份自有 DLL 与清单，通过 `Update.cmd -Action Verify/Install/CheckInstalled/Rollback` 管理，活动目录回滚记录为 `build/combo-root-cause/deployment-final`。

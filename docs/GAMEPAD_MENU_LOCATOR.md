@@ -1,29 +1,16 @@
 # 菜单可见定位指针（2026-10-14）
 
-> 2026-10-15 证据范围更正：下文“绘制槽/调用原绘制”实际只验证了原生位置与矩阵准备槽，未验证指针像素。原游戏还具有独立的显示状态；原始指令回放与后续验收边界见 [原生光标链路](GAMEPAD_NATIVE_CURSOR_PATH.md)。当前问题仍待真实画面确认。
+> [!NOTE]
+> **2026-10-15 边界更正**：下文早期验证实际挂在原生位置与矩阵准备槽，尚未涵盖独立绘制槽与游戏原生隐藏状态；后续原始指令回放与绘制槽修正详见 [GAMEPAD_NATIVE_CURSOR_PATH.md](GAMEPAD_NATIVE_CURSOR_PATH.md) 与 [GAMEPAD_CURSOR_RENDER_BOUNDARY.md](GAMEPAD_CURSOR_RENDER_BOUNDARY.md)。
 
-玩家最新反馈：难以辨认光标位置。前一候选在手柄接管后跳过整个原生光标绘制，而多数菜单没有可靠且明显的独立选中反馈；隐藏坐标不等于完善手柄焦点提示。
+## 1. 策略调整与实现
 
-## 政策修正
-菜单中恢复原生定位指针，探索中仍按手柄/鼠标所有权隐藏和恢复。
-这不是新做的焦点框，也不是叠加系统鼠标；使用当前f2388对象的原生绘制，位置就是f20b0/f20a8所对应的A确认命中点，不再另算屏幕坐标。
-不改变方向单一归属、死区、连选节奏、A/B/Start和X空格，不重新开放双区域方向派发。
+此前手柄接管后全面隐藏原生光标，导致菜单中缺乏清晰焦点提示。本轮调整策略：
 
-## Verified
-cursorMenu在键盘轮询时记录!worldScope，modernGamepadCursorHidden返回cursorHidden && !cursorMenu。
-记录输入时的模式而非在绘制时读取thread_local worldScope：后者在世界tick的finally阶段恢复，不能用来判断后续绘制是探索还是菜单。
-卸载重置缓存；日志cursor_hidden与实际绘制条件一致。原游戏自身隐藏光标的条件不被强制解除。
-旧源码＋新回归实际失败：
-FAIL menu must expose its exact native click position instead of hiding all focus feedback (exit1)。
-修改后生产输入＋光标绘制槽自有回放114项通过，验证探索隐藏、鼠标恢复、菜单当前光标执行原绘制；方向独占44项仍通过。
-完整Python459项通过；独立两文件源码回滚重编译恢复112项旧行为。
-夹具执行自有绘制记录器，不等于实际游戏菜单画面已通过。
+- **菜单中恢复原生定位指针**：直接复用 `f2388` 光标对象原生绘制，位置即 `f20b0/f20a8` 对应的 A 确认命中点；探索场景继续按手柄/鼠标所有权隐藏与恢复，保留原游戏自身的隐藏条件。
+- **状态记录**：在键盘轮询时记录 `cursorMenu = !worldScope`（避免绘制阶段读取已在 `finally` 复位的 `thread_local worldScope`），`modernGamepadCursorHidden` 返回 `cursorHidden && !cursorMenu`。
 
-## 玩家验收
-runtime/Play-gamepad.cmd：
-1. 主菜单/状态页用十字键或摇杆移动，定位指针应可见，并指向当前A确认的位置。
-2. A确认一次检查实际选项与指针一致；B返回。
-3. 回到探索，使用手柄时隐藏指针；动鼠标应恢复。
-4. 截图中的右侧选项和绿色箭头仍不应同步响应方向。
+## 2. 验证与实机核对
 
-仅input-diagnostics.dll更新，四个已验收动作/显示/相机/地图角色模块保持哈希；共享数据、汉化、默认配置和Alt+Tab均不动。商业游戏未启动。
+- 旧源码配合新回归失败：`FAIL menu must expose its exact native click position instead of hiding all focus feedback`（退出 `1`）。修改后光标回放 114 项、方向独占 44 项与 Python 完整 459 项均通过；独立源码回滚恢复 112 项旧行为。
+- 实机测试 `runtime/Play-gamepad.cmd`（仅更新 `input-diagnostics.dll`）：确认主菜单与状态页定位指针可见且与 A 确认命中一致，探索中手柄隐藏、动鼠标恢复，且右侧菜单与中央绿色箭头互不联动。

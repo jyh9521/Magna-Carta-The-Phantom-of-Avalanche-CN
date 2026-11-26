@@ -1,15 +1,18 @@
 # 候选启动配置修正
 
-本次失败截图为Cannot Match PixelFormat。对应候选会话profile.bin长度52，renderer字段（偏移1）为1；日志加载Drv/AsrGlDrv.dll。已验收的Direct3D配置该字段为0，两个配置仅此一字节不同。日志同时记录了配置隔离、原生文本和系统消息适配加载，未启用FocusGuard。
+## 问题定位
 
-DDrawCompat DLL、render1080无边框配置及未更新Direct3D驱动摘要均与已验收输入一致，不更换驱动或图形层。本次问题属于候选启动入口直接继承OpenGL设置，并将FocusGuard错误设为可选；不能把图形初始化报错判作免CD标记检查失败。
+候选启动曾出现 `Cannot Match PixelFormat` 报错。核查对应会话的 52 字节 `profile.bin` 发现，偏移 `1` 处的 `renderer` 字段为 `1`，日志实际加载了 `Drv/AsrGlDrv.dll`；而此前已验收的 Direct3D 配置该字段为 `0`，两份配置仅此 1 字节不同。日志同时记录配置隔离、原生文本与系统消息适配均已正常加载，但未启用 `FocusGuard`。
 
-修正后的Start.ps1读取原设置但只在独立会话副本中将renderer字段设为Direct3D，默认启用FocusGuard；原登记和其他51字节不修改。PrepareProfile.ps1支持自动验证转换，未知长度/renderer拒绝。入口在启动前检查已验收图形DLL、render1080配置及Direct3D驱动完整摘要；缺少匹配图形层时停止，不静默退回可能改变桌面的旧显示路径。
+DDrawCompat DLL、`render1080` 无边框配置及未更新 Direct3D 驱动的摘要均与已验收输入一致，因此问题根因在于候选启动入口直接继承了 OpenGL 设置并将 `FocusGuard` 误设为可选，与免 CD 校验无关。
 
-`-PrepareOnly`只生成配置与preparation.json，直接返回；不创建游戏进程或注册表会话。`tools/check_start_profile.py`只读检查已记录或准备的设置，区分实际日志和只准备配置。原失败记录保留作对照。
+## 修正内容
 
-PowerShell转换及准备检查通过，不代表真实PixelFormat错误或桌面窗口布局已完成游戏内回归。当前未重新启动游戏，下一次手动重试需要检查启动、实际加载AsrD3DDrv、FocusGuard以及退出后桌面/其他窗口是否保持。
+- **`Start.ps1`**：读取原设置后，仅在独立会话副本中将 `renderer` 字段置为 Direct3D（`0`），默认启用 `FocusGuard`，原注册表/配置项及其他 51 字节保持不变。
+- **`PrepareProfile.ps1`**：支持自动验证配置转换，拒绝未知长度或未知 `renderer` 值。启动前先校验已验收图形 DLL、`render1080` 配置及 Direct3D 驱动完整摘要，缺少匹配图形层时直接停止，不静默回退到可能打乱桌面布局的旧显示路径。
+- **`-PrepareOnly` 与检查工具**：`-PrepareOnly` 仅生成会话配置与 `preparation.json` 即返回，不创建游戏进程或注册表会话；`tools/check_start_profile.py` 以只读方式核查已记录或预准备的设置，区分真实运行日志与预准备配置。
+- **独立回滚**：无盘包更新已有汉化副本的启动脚本时，会保留先前脚本以便独立回滚，不覆盖原安装、Logo、人员名单或存档。
 
-无盘包更新已有汉化副本的启动脚本，并保存先前脚本以供独立回滚；没有覆盖原安装、Logo、人员名单或存档。
+## 实机验证结果
 
-后续用户反馈可进入实际场景。会话session-c2f7611b471645b788c08035c14495d0日志确认加载AsrD3DDrv.dll及FOCUS_GUARD_READY，已实际走到修正后的图形分支。退出后其他窗口布局是否保持未获明确反馈，不据此宣称该项完成。
+后续实机测试已可正常进入游戏场景。会话 `session-c2f7611b471645b788c08035c14495d0` 日志确认成功加载 `Drv/AsrD3DDrv.dll` 且输出 `FOCUS_GUARD_READY`，说明已命中修正后的 Direct3D 图形分支。退出后桌面与其他窗口布局是否完全保持尚未获得专门反馈，暂不据此归为已验收。

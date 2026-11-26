@@ -1,239 +1,121 @@
 # 技术说明
 
-> 新增研究记录按[研究与格式规范](docs/RESEARCH_STANDARD.md)组织；本页既有技术事实、版本身份、置信度及历史结果保留。规范迁移不提升现有验证层级。
+> [!NOTE]
+> 新增研究文档遵循 [研究与格式规范](docs/RESEARCH_STANDARD.md)；本页汇总项目各阶段的核心技术事实、版本身份、验证边界与专题文档入口。
 
-## 标题版本构造返回值（2026-10-27）
+## 1. 原版样本与现代 Windows 路线
 
-双行版本文字首版的 `pNumber != NULL` 现场与原生 ABI 边界修复见
-[标题版本标识](docs/TITLE_VERSION_LABEL.md#标题初始化断言修复2026-10-27)。
-必须区别成功创建对象与成功返回对象指针；保留真正 NULL 失败和原生断言。
+### 原版样本证据
 
-地图现复用 `frame_overlay` 原生 backbuffer 合成，不再通过窗口 DC 绘制；指南针 FDI 0136/BGR 0234 与虚拟 UI 高度的源码锁定证据见 [地图呈现修复](docs/MINIMAP_PRESENTATION_REPAIR.md)。
+已取得安装样本、四张完整镜像、最小镜像及 1.04 补丁，安装文件均复制至隔离副本进行只读研究。
 
-## F9 区域地图与半透明图层（2026-10-25）
+- 已验证：PE32 架构、DirectDraw/OpenGL 导入、FPB 结构与原样往返。
+- 待进一步或分阶段验证：运行解码、字体映射、原生分辨率和计时机制（详见后续各专题记录）。
+- 详细版本对比、差异清单与 `PixelFormat` 错误定位见 [样本调查](docs/SAMPLE_AUDIT.md)。
+- 英文汉化项目 `Nejuf/magnacarta` 作为技术参考，其文件树提供了 `Drv` 驱动线索，但不替代本项目实机验证；`MC_PLAY` 依赖与存档路径均以原版样本为准。
 
-只读世界快照、F9 三态循环、客户区全屏色键/透明度与 174/176 区域线稿投影见
-[地图测试版](docs/MINIMAP_F9_TEST.md)。F8 保留原输入，离屏绘制与真实游戏合成分别验收。
+### 现代 Windows 与无盘运行路线
 
-## 技能镜头与独立数字子节点（2026-10-25）
+- [正式路线](docs/MODERNIZATION_ROADMAP.md)：Windows 10/11 兼容目标、P0–P3 分期、模块分离与独立回滚。
+- [静态调查](docs/RUNTIME_RESEARCH.md)：`MC_PLAY`、驱动、兼容层与上游来源版本。
+- [运行验收](docs/RUNTIME_TESTING.md)：窗口、显示、无盘、输入、时序与媒体测试项。
+- [场景资源分支调查](docs/SCENE_RESOURCE_BRANCHES.md)：场景切换资源队列的 `state`/`type` 分支、同步回退、worker 原始指令模拟边界及手动复现步骤（离线结果不直接声明崩溃根因或修复）。
+- 通用记录：文件格式与未知字段见 [FILE_FORMATS.md](docs/FILE_FORMATS.md)，失败路径与踩坑见 [PITFALLS.md](docs/PITFALLS.md)，玩家可见限制见 [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md)。所有可执行补丁均锁定目标版本、原始哈希与预期字节，并保留回滚验证。
 
-新增EFS/战斗模型命中帧到原生受击、弹字更新/销毁和数字绘制的回放。
-已复现画外弹字隐藏但数字子节点仍绘制的缺陷，使用守卫虚表项同步隐藏及恢复。
-八角色普通攻击/F10/F11、各级后继、相机及双目标边界见[完整伤害显示链](docs/COMBAT_DAMAGE_CHAINS.md)。
+## 2. 运行隔离与显示/渲染演进
 
-## 通用碰撞提交与局部分离候选（2026-10-24）
+### 副本启动隔离
 
-原生65699完整物理之后补充位置路径验证，保留原生八点偏移和15单位抬升约定，
-阻止新增穿入并尝试16单位内水平分离。仅在探索玩家上可选启用，不按地图坐标特判。
-自有机器码内核→原生BSP的四组中心查询通过，不等于中央建筑已实测修复。
-源码依据、回放边界、安装及撤回见[通用碰撞候选](docs/COLLISION_GUARD.md)。
+已实现进程级配置重定向（独立测试 8 项通过），两次限时采样确认隔离副本加载 Direct3D 驱动，原安装目录与注册表均保持原状。详见 [副本启动隔离](docs/RUNTIME_ISOLATION.md)。
 
-## 贴墙与连招声音观察（2026-10-24）
+### 图形兼容层排查与纹理生命周期
 
-已记录水之迷宫中央建筑吸入、贴墙/物体接触软锁及全角色F10/F11后段语音与打击音效
-一起缺失。原生碰撞返回和采样音效启动处增加可选只读观察，普通入口默认关闭；
-字段依据、原代码守卫、ABI与精确撤回及未确认的现场根因见[调查记录](docs/MOVEMENT_COMBAT_AUDIO_INVESTIGATION.md)。
+1. **DDrawCompat 试验**：针对模型闪烁与场景缺失建立单兼容层候选（[图形候选](docs/GRAPHICS_CANDIDATE.md)）。读档测试触发崩溃后撤回并恢复无层基线。
+2. **D3D11（dgVoodoo2）试验**：独立试验（[D3D11 候选](docs/D3D11_CANDIDATE.md)）在读档时同样出现访问违规，撤回并恢复无层基线。
+3. **转储分析与纹理解绑**：取得首次读档失败转储并恢复原始异常记录，定位到 `SetTexture` 调用（[转储分析](docs/CRASH_ANALYSIS.md)）。随后实现显式启用的删除前纹理解绑候选（[纹理生命周期候选](docs/TEXTURE_LIFETIME_CANDIDATE.md)），会话可正常退出，但模型与地形显示异常仍在。
+4. **几何显示设备与未更新驱动对照**：HAL 设备路径对照（[GEOMETRY_DEVICE_TRIAL.md](docs/GEOMETRY_DEVICE_TRIAL.md)）未见改善；随后引入未更新驱动对照（[UNPATCHED_DRIVER_TRIAL.md](docs/UNPATCHED_DRIVER_TRIAL.md)），实机反馈当前场景画面正常且自然退出码 0，遂作为后续研究的可用显示基线。
 
-## 真实对白与原声/剧情收尾（2026-10-23）
+### 无边框、焦点恢复与高分辨率缩放
 
-新增只读Field→FPB→SVD绑定、静音真实Miles播放、编译后守卫集成及原生对白→
-opcode1等待→转场请求回放。现有守卫在真实声音上通过，本轮不新增运行时修正，
-不将玩家未指明场景的漏句标记已解决。见[真实对白链路](docs/DIALOGUE_REAL_CHAIN.md)。
+- **无边框窗口与焦点保护**：基于未更新驱动建立 P1 独立无边框候选与窗口遥测（[BORDERLESS_UNPATCHED_TRIAL.md](docs/BORDERLESS_UNPATCHED_TRIAL.md)）。首次运行画面正常，但失焦后持续最小化；针对 `WM_KILLFOCUS` 最小化分支实现默认关闭的 IAT 候选（[FOCUS_GUARD_CANDIDATE.md](docs/FOCUS_GUARD_CANDIDATE.md)），随后结合 `AltTabFix` 对照完成切换验证（[ACTIVATION_CANDIDATE.md](docs/ACTIVATION_CANDIDATE.md)），实测连续切换四五次并正常退出。
+- **渲染倍率与 1080p 输出**：先完成 2 倍整数渲染目标验证（[RENDER_SCALE_TRIAL.md](docs/RENDER_SCALE_TRIAL.md)，实测更清晰且退出码 0，31 个观察采样正常保存），再推进 1080 行渲染候选（[RENDER_1080_TRIAL.md](docs/RENDER_1080_TRIAL.md)，上游缩放预测 1440×1080，当前场景反馈正常且退出码 0）。
 
-## 战斗手柄输入链（2026-10-23）
+## 3. 字体、编码与文本/媒体管线
 
-真实 FDI/BGR 控件、原生键鼠分发、场景结果字段与上下文路由见
-[战斗手柄输入链修正](docs/BATTLE_GAMEPAD_CHAIN_REPAIR.md)。离线执行原生指令与实体手柄验收分别记录。
+### 字库管线与中文探针
 
-## 60Hz战斗输入边沿（2026-10-23）
+- **字库逆向**：通过 REA/Ghidra 定位实际字体读取、字宽计算、固定编码索引与位图读取，完成六套字库原样往返验证（[FONT_PIPELINE_RESEARCH.md](docs/FONT_PIPELINE_RESEARCH.md)）。
+- **字形与文本探针**：先构建四槽中文诊断字形覆盖（[GLYPH_DISPLAY_PROBE.md](docs/GLYPH_DISPLAY_PROBE.md)），首轮截图在属性与装备武器名中确认 `이→中` 命中；随后定位武器名至 SGI ordinal 0 / ID 5，建立显式 `中文` 资源回写候选（[TEXT_DISPLAY_PROBE.md](docs/TEXT_DISPLAY_PROBE.md)），Status 截图确认完整 `中文` 显示且退出码 0。
+- **系列术语与全量管线**：建立 SGI 结构化目录与固定版本术语审计（[SERIES_TERMS_AUDIT.md](docs/SERIES_TERMS_AUDIT.md)），并转入 [FULL_TRANSLATION_PIPELINE.md](docs/FULL_TRANSLATION_PIPELINE.md)（11,793 文件清点、3,992 结构字段、376 隔离字串候选及 BGR/TXRS 图片文字调查）。
+- **私有原生编码与换行修正**：建立可复现私有字槽映射（[NATIVE_GLYPH_MAPPING.md](docs/NATIVE_GLYPH_MAPPING.md)）及版本锁定进程内文本框换行修正（[TEXT_LAYOUT_COMPATIBILITY.md](docs/TEXT_LAYOUT_COMPATIBILITY.md)，自建镜像夹具与 4,795 个私有码静态模型通过）。
+- **灰度字形与高清切片**：原生 BGRA 字形覆盖与 18 字节保存地点完整链路见 [显示反馈修正](docs/UI_READABILITY_FIX.md)；256 像素切块、保留原槽的独立 4 倍纹理、UV 与回收桥接见 [高清字模与切片](docs/SCALED_FONT_COVERAGE.md)。
 
-消息泵与固定逻辑分离后的短按丢失、原生调用链和边沿缓存见
-[连击输入修正](docs/COMBO_INPUT_EDGE_REPAIR.md)。攻击者关闭插值的旧候选已撤回。
+### 显示域与固定缓冲区约束
 
-## 战斗与长对白反馈（2026-10-23）
+- **静态消费者核对**：SGI、ITM、ABI 均按数值 ID 查找，显示名与内部动作/对象标识分离。ITM 说明自记录 `+0xA8` 进入字库测量；ABI 菜单 `%20s - %2dTP` 中的 `20` 为最小宽度而非截断长度；ABI 原生读取 64 字节名称，提取器保留已核对的 60 字节范围与后续原字节。
+- **缓冲区容量**：ITM 的 100 字节磁盘槽不等同于安全显示容量。`MCAlpha` `0x5206bbbb` 的双名称提示使用 132 字节局部缓冲区，原格式固定开销 52 字节，两个名称合计最多 79 字节（含末尾 NUL 后余量）；单名称提示另有 90/102 字节限制。回写时须同时校验格式模板与组合容量。
+- **多显示域隔离**：`MCAlpha` 原生字库提示模板、`RT_DIALOG 101 / lang 1042`（UTF-16 对话框，1,498 字节、32 控件）与 `MessageBoxA` 系统 ANSI 诊断属于三个独立显示域，私有双字节字槽不得直接写入 ANSI 消息。`MCSetup` 属独立 GDI/系统消息域，`굴림` 为字体查找标识，不作普通文案翻译。
+- **保护与视频组件**：`MCBeta` 属保护组件，光盘/驱动/序列号界面保持原样；`MOV/*.BMC` 使用 `BIKi` 魔数，`MOV.pak` 含 3 个连续 Bink 成员（长片尾含烧录署名文字）。开头 SOFTMAX Logo 按直接决定整段原样保留，`MOV/0023.BMC` 不进入补丁清单。
 
-战斗输入作用域、一次性连招调度、D3D光栅查询缺口及原始指令回放见
-[玩家反馈调查](docs/PLAYER_FEEDBACK_20261023.md)和
-[伤害数字投影](docs/DAMAGE_PROJECTION_REPAIR.md)。
-本轮只作离线验证，不把自有夹具通过扩展为实际战斗或全流程验收。
+### 结构文本、媒体与无盘候选
 
-## 图片容器与拼接标题（2026-10-20）
+- **结构文本**：当前目录 4,137 个字段全部提交源绑定目标（423 份非空 FPB 及 ABI、ITM、SGI、CHA 各一份），仅重写批准的名称与说明槽。
+- **媒体与系统消息**：13 处原生字段按 1,898 字形映射编码/逆解码，`MCAlpha` 源大小与 SHA-256 锁定且可执行节逐字节比对（[MEDIA_LOCALIZATION.md](docs/MEDIA_LOCALIZATION.md)）。系统提示 Unicode 候选涵盖 9 字段 6 消息，通过默认关闭的版本锁定 `MessageBoxA` 导入适配实现（[SYSTEM_MESSAGES.md](docs/SYSTEM_MESSAGES.md)）。旧存档角色名与开发人员名单明确不处理，名单 PAK 整份保留原字节；完整增量包整合见 [LOCALE_PACKAGE.md](docs/LOCALE_PACKAGE.md)。
+- **无盘启动候选**：5 字节源摘要锁定补丁、光驱检查模型、隔离入口及回滚见 [DISC_GATE.md](docs/DISC_GATE.md)（不挂载镜像，不修改保护驱动）。
 
-显式旧字清理绕过擦除策略、五组跨块标题、透明圆角、渐变/名牌/计数图标保护及
-全量审计边界见 [图片结构修复](docs/IMAGE_INTEGRITY_REPAIR.md)。截图中的凸角不是
-原版设计；静态恢复图片不代替原生动态 UI 的游戏验收。
+## 4. 专项缺陷修复与功能增强（2026-10-19 ～ 2026-10-27）
 
-## 高清文字的原生纹理链（2026-10-19）
+### 标题版本标识与 ABI 边界（2026-10-27）
 
-文字缓冲、256像素切块、保留原槽的独立4倍纹理、UV与回收桥接见
-[高清字模与切片](docs/SCALED_FONT_COVERAGE.md)。仅提高字模分辨率不等于纹理链修复完成。
+双行版本文字首版的 `pNumber != NULL` 现场与原生 ABI 边界修复见 [标题版本标识](docs/TITLE_VERSION_LABEL.md#标题初始化断言修复2026-10-27)，严格区分成功创建对象与成功返回对象指针，保留真正 `NULL` 失败路径与原生断言。
 
-## 原生Loading呈现（2026-10-19）
+### 区域地图与呈现层（2026-10-25）
 
-FDI204/BGR354～356、退出门控、正常绘制前置位、独立提交失败反例和精确CALL守卫见
-[原生Loading提前呈现](docs/NATIVE_LOADING_PRESENTATION.md)。原始指令回放、ABI夹具与实际画面验收分别记录。
+- **F9 区域地图**：只读世界快照、F9 三态循环、客户区全屏色键/透明度及 174/176 区域线稿投影见 [地图测试版](docs/MINIMAP_F9_TEST.md)（F8 保留原输入）。
+- **呈现层修复**：地图现复用 `frame_overlay` 原生 backbuffer 合成，不再通过窗口 DC 绘制；指南针 FDI 0136 / BGR 0234 与虚拟 UI 高度的源码锁定证据见 [地图呈现修复](docs/MINIMAP_PRESENTATION_REPAIR.md)。
 
-## 启动GUI越界修正（2026-10-19）
+### 剧情字幕与最终画面层（2026-10-25）
 
-启动GUI越界的精确类型守卫、生产桥接代码离线回放和正常入口事务见 [GUI父节点守卫](docs/GUI_PARENT_GUARD.md)。
+全量 Field 音频审计、原黑幕上方字幕、真实音频生命周期、首次 F5 后缓冲提示、60 帧 CG 转场渲染历史隔离及验证边界见 [剧情画面层](docs/STORY_OVERLAY.md)。
 
-2026-10-19：[对话点击补全](docs/DIALOGUE_REVEAL.md)记录原生事件、渐显与满框阶段、
-虚表守卫和真实指令离线回放；[提示文本修正](docs/TEXT_DIALOGUE_REPAIR.md)记录全量标点审计、
-固定映射增量构建和图片旧排版复现。商业模块的代码节保持原字节，对话功能仅安装进程内钩子。
+### 战斗、伤害显示与连招辅助（2026-10-20 ～ 2026-10-25）
 
-## 当前证据
+- **战斗菜单宽度断言（2026-10-20）**：资源变体选择与宽屏画布分离，两处源锁 `CMP` 改读原生物理宽度，原指令复现 Line 169 与验收边界见 [战斗菜单调查](docs/BATTLE_MENU_WIDTH_ASSERTION.md)。
+- **伤害数字投影与绘制链（2026-10-23）**：实际角色头部类别、模型屏幕位置、原生数字资源、透视 UI 根相机、ASURA 队列与 D3D7 XYZ 提交均纳入离线回放，见 [玩家反馈调查](docs/PLAYER_FEEDBACK_20261023.md) 与 [伤害投影修正](docs/DAMAGE_PROJECTION_REPAIR.md)。
+- **技能镜头与独立数字子节点（2026-10-25）**：复现画外弹字隐藏但数字子节点仍绘制的缺陷，通过守卫虚表项同步隐藏与恢复；八角色普通攻击/F10/F11、各级后继、相机及双目标边界见 [完整伤害显示链](docs/COMBAT_DAMAGE_CHAINS.md)。
+- **60Hz 战斗输入边沿（2026-10-23）**：修复消息泵与固定逻辑分离导致的短按丢失，记录原生调用链与边沿缓存（[连击输入修正](docs/COMBO_INPUT_EDGE_REPAIR.md)），并撤回关闭攻击者插值的旧候选。
+- **一次性连招辅助原生结算（2026-10-23）**：`0x24` 决定按键接受窗、`0x25` 决定精准结算窗，记录三击不等于精准三击；生产辅助读取二者并在 actor/action 或 tick/count 回退时取消请求，详见 [辅助判定链修正](docs/COMBO_ASSIST_CHAIN_REPAIR.md)。
+- **战斗手柄输入链（2026-10-23）**：真实 FDI/BGR 控件、原生键鼠分发、场景结果字段与上下文路由见 [战斗手柄输入链修正](docs/BATTLE_GAMEPAD_CHAIN_REPAIR.md)。
 
-已取得安装样本、四张完整镜像、最小镜像及提供的 1.04 补丁。安装文件复制至隔离副本，来源保持不变。
-已验证 PE32 架构、DirectDraw/OpenGL 导入、FPB 结构与原样往返；运行解码、字体映射、原生分辨率和计时机制仍待验证。
-详细版本、差异与 PixelFormat 错误定位见 [样本调查](docs/SAMPLE_AUDIT.md)。
-结论区分已验证、高置信推断和未验证假设，记录来源与适用版本。
+### 通用碰撞、音效与控制开关（2026-10-23 ～ 2026-10-24）
 
-中文项目使用独立仓库，英文汉化项目 Nejuf/magnacarta 为技术参考。其文件树提供 Drv 驱动线索，不构成本项目运行验证；MC_PLAY 依赖与存档路径待原版样本确认。
-候选工具源码、资源往返及字体方案仍需审计，不根据扩展名断言支持。
+- **声音后端与随机遇敌（2026-10-23）**：现场声道饱和、原生 3D 池预算、DS3D7 软件首选、精确后备与 EBP 调用桥见 [声音后端候选](docs/AUDIO_PROVIDER_POLICY.md)。Asura 两条基础 renderer 的直接绝对骨骼调用与 `MCAlpha` 派生实现统一接入显示相位；F5 仅包围随机遇敌判定，不影响剧情战斗，详见 [发布功能调整](docs/RELEASE_CONTROLS_2026-10-23.md)。
+- **贴墙与连招声音观察（2026-10-24）**：记录水之迷宫中央建筑吸入、贴墙/物体接触软锁及全角色 F10/F11 后段语音与打击音效同时缺失现象，在原生碰撞返回与采样音效启动处增加默认关闭的只读观察，见 [调查记录](docs/MOVEMENT_COMBAT_AUDIO_INVESTIGATION.md)。
+- **通用碰撞提交与局部分离候选（2026-10-24）**：在原生 65699 物理之后补充路径验证，保留原生八点偏移与 15 单位抬升约定，阻止新增穿入并尝试 16 单位内水平分离；仅在探索玩家上可选启用，不按地图坐标特判（[通用碰撞候选](docs/COLLISION_GUARD.md)）。
 
-# 本作现代 Windows 与无盘运行路线
+### 对话、UI 与图片修复（2026-10-19 ～ 2026-10-23）
 
-场景切换资源队列的state/type分支、同步回退、worker原始指令模拟边界及手动复现步骤见
-[场景资源分支调查](docs/SCENE_RESOURCE_BRANCHES.md)。该离线结果不声明游戏崩溃根因或修复。
+- **对话点击补全与提示标点（2026-10-19）**：原生事件、渐显与满框阶段、虚表守卫和离线回放见 [对话点击补全](docs/DIALOGUE_REVEAL.md)；全量标点审计、固定映射增量构建与图片旧排版复现见 [提示文本修正](docs/TEXT_DIALOGUE_REPAIR.md)（商业模块代码节保持原字节，对话功能仅安装进程内钩子）。
+- **真实对白与原声收尾（2026-10-23）**：新增只读 Field→FPB→SVD 绑定、静音真实 Miles 播放、编译后守卫集成与原生对白→opcode 1 等待→转场请求回放，现有守卫在真实声音上通过（[真实对白链路](docs/DIALOGUE_REAL_CHAIN.md)）。
+- **启动 GUI 越界修正（2026-10-19）**：精确类型守卫、生产桥接离线回放与入口事务见 [GUI 父节点守卫](docs/GUI_PARENT_GUARD.md)。
+- **原生 Loading 提前呈现（2026-10-19）**：FDI 204 / BGR 354–356、退出门控、正常绘制前置位与精确 CALL 守卫见 [原生 Loading 提前呈现](docs/NATIVE_LOADING_PRESENTATION.md)。
+- **图片容器与拼接标题（2026-10-20）**：显式旧字清理绕过擦除策略、五组跨块标题、透明圆角、渐变/名牌/计数图标保护及全量审计边界见 [图片结构修复](docs/IMAGE_INTEGRITY_REPAIR.md)。
 
-- [正式路线](docs/MODERNIZATION_ROADMAP.md)：Windows 10/11、P0–P3、模块分离及回滚。
-- [静态调查](docs/RUNTIME_RESEARCH.md)：MC_PLAY、驱动、兼容层和来源版本。
-- [运行验收](docs/RUNTIME_TESTING.md)：窗口、显示、无盘、输入、时序和媒体。
+## 5. 编译式桌面入口与配置路径
 
-没有已验收的免 CD、无边框、原生高分辨率或现代手柄方案。禁止隐藏自动挂载；保护机制先记录授权与限制，不实施绕过修改。
+### v1.0 桌面入口与紧凑配置
 
-## 研究记录
+- `src/desktop/Entry.cs` 分别编译配置与游戏 WinExe（早期轻量包装各 8,192 字节，读取 EXE 所在目录而非调用端工作目录，无控制台窗口，异步写入日志避免管道阻塞）。
+- `--verify-only` 在配置入口映射为 WPF `-SelfTest`，在游戏入口映射为 `-VerifyOnly`，两条路径均不启动商业游戏。配置窗口尺寸由 1040×850 收紧为 790×670 DIP。
+- 共享目录部署工具 `tools/deploy_desktop_entries.py` 按文件保存原字节与前后摘要，支持独立副本核验后回滚，不触碰存档与配置。
 
-格式字段与未知字节记录于 docs/FILE_FORMATS.md；有意义的失败记录于 docs/PITFALLS.md；玩家可见限制记录于 docs/KNOWN_ISSUES.md。
-可执行补丁须锁定版本、原始哈希和预期字节，保存修改与回滚验证。
+### 用户数据路径与原生缓存边界
 
-## 副本启动隔离
+- 安装根目录经完整路径规范化、去除末尾分隔符、Invariant 大写后计算 UTF-8 SHA-256，取前 16 位小写十六进制作为安装标识，用户数据根位于 `%LOCALAPPDATA%\MagnaCarta\Installations\<id>`。
+- 原生 overlay 启动器保持游戏与模块指纹守卫，profile/log 除原有 cache 布局外仅允许当前 `LOCALAPPDATA` 下项目专属路径及固定文件名，canonical 校验拒绝路径穿越。
 
-已实现进程配置重定向，独立测试 8 项通过；两次限时采样确认副本加载 Direct3D 驱动。原安装文件和注册表不作为修改目标。机制、版本约束及实际验收范围见 [副本启动隔离](docs/RUNTIME_ISOLATION.md)。
+### 编译式桌面入口（Revision 4）与根目录配置
 
-## 图形回归候选
-
-模型闪烁和场景缺失已建立单兼容层候选。固定版部署、离屏深度测试、实际模块加载与回滚范围见 [图形候选](docs/GRAPHICS_CANDIDATE.md)。兼容层加载与画面问题修复分别验收，当前不报告显示问题已修复。
-读档测试出现自然崩溃后，候选已撤回，隔离副本恢复无图形层基线。中间渲染标记与进程最终退出分别检查；非零退出不计为通过。
-撤回后已收到启动及读档恢复的反馈，原显示异常仍存在。当前独立试验改为 [D3D11 候选](docs/D3D11_CANDIDATE.md)，离屏通过与实际场景验收分开记录。
-后续 D3D11 读档也出现访问违规，候选已撤回。当前默认恢复无层副本；两次崩溃分别记录，不继续轮换默认配置。新会话保存图形输入哈希，已有会话使用退出证据工具分析，当前没有故障调用栈或确认根因。
-后续已取得首次读档失败的真实转储并恢复原始异常记录，定位到 SetTexture 调用；现场、边界和未确定对象状态见 [转储分析](docs/CRASH_ANALYSIS.md)。该发现不等于已修复游戏显示或第二次读档崩溃。
-完整堆对象现场已补齐，删除前解绑候选已实现为显式启用的进程内模块，见 [纹理生命周期候选](docs/TEXTURE_LIFETIME_CANDIDATE.md)。正常副本维持无层基线，候选尚未通过游戏验收。
-# 几何显示回归调查
-
-纹理解绑候选会话已正常退出，模型与地形显示问题仍存在。设备路径的单变量候选、版本检查、恢复和验收记录见 [GEOMETRY_DEVICE_TRIAL.md](docs/GEOMETRY_DEVICE_TRIAL.md)。HAL 配置工具通过自动测试，游戏画面尚未验收。
-
-HAL 对照反馈无改善，后续独立驱动版本对照见 [UNPATCHED_DRIVER_TRIAL.md](docs/UNPATCHED_DRIVER_TRIAL.md)。导出与导入匹配已静态核对，不作为 ABI 或游戏画面兼容证明。
-
-未更新驱动副本已收到当前场景画面正常的实际反馈，并核实自然退出码 0，作为后续研究的可用显示基线保留。该结果不等于全部场景、中文、无盘或现代化增强验收通过；新实验使用独立副本。
-
-P1 独立无边框候选和只读窗口遥测见 [BORDERLESS_UNPATCHED_TRIAL.md](docs/BORDERLESS_UNPATCHED_TRIAL.md)。图形安装工具显式区分两组驱动哈希，不放宽未知版本检查；客户区尺寸不作为内部渲染尺寸。当前只完成非交互样本和配置验证，游戏验收待执行。
-
-首次无边框运行画面正常，但失焦后原窗口持续最小化。WM_KILLFOCUS 自动最小化分支、默认关闭的 IAT 候选和测试记录见 [FOCUS_GUARD_CANDIDATE.md](docs/FOCUS_GUARD_CANDIDATE.md)。焦点恢复未通过验收，暂不推进 1080p 输出配置。
-
-失焦调用抑制已实际命中但仍切不回，后续固定源码调查与仅修改 AltTabFix 的对照见 [ACTIVATION_CANDIDATE.md](docs/ACTIVATION_CANDIDATE.md)。未知配置仍拒绝，正常基线保持不变。
-
-activation 组合已实际完成四五次切换并正常退出，后续独立 [RENDER_SCALE_TRIAL.md](docs/RENDER_SCALE_TRIAL.md) 先验证整数倍渲染目标，保持已通过配置不变。退出竞争导致观察器未保存数据的问题已修复；旧会话缺失采样不重建。
-
-2 倍组合已实际反馈更清晰且退出码 0，31 个观察采样正常保存；后续 [RENDER_1080_TRIAL.md](docs/RENDER_1080_TRIAL.md) 核对固定上游缩放计算，预测 1440×1080 不作为实际测量。配置/白名单一致性加入测试，旧可用组合不覆盖。
-
-1080 行候选当前场景反馈无问题且退出码 0，接续 P0 [FONT_PIPELINE_RESEARCH.md](docs/FONT_PIPELINE_RESEARCH.md)。REA/Ghidra 已定位实际字体读取、字宽、固定编码索引及位图读取，六字库原样往返验证；简体中文显示尚未进行游戏验证。
-
-P0 第一阶段 [GLYPH_DISPLAY_PROBE.md](docs/GLYPH_DISPLAY_PROBE.md) 已构建两套字体的四槽中文诊断覆盖，保留字宽、原始资源和内部标识。独立副本、哈希拒绝与回滚已验证；实际显示及完整文本回写分别验收。
-
-首轮实际截图在属性及装备武器名中确认 `이→中` 命中，对应隔离会话自然退出码 0。其余界面保持原文不是整体翻译失败；探针只覆盖字形。`文`、对话及两套字体分别验收尚未完成，后续转入可见装备显示名的资源回写定位。
-
-武器名称定位到 SGI ordinal 0 / ID 5，已建立 [TEXT_DISPLAY_PROBE.md](docs/TEXT_DISPLAY_PROBE.md) 的显式 `中文` 回写候选，恢复原版字库路线。单记录差异、结构往返及隔离回滚已静态验证，实际资源加载与显示待手动验收。
-
-后续 Status 截图确认完整 `中文` 显示，会话自然退出码 0，本处资源回写链路通过首轮反馈验收。SGI 结构化 catalog 与固定版本 [SERIES_TERMS_AUDIT.md](docs/SERIES_TERMS_AUDIT.md) 已建立，87 项保持待复核；未启动大规模翻译或改变其他游戏资源。
-
-全量工作转入 [FULL_TRANSLATION_PIPELINE.md](docs/FULL_TRANSLATION_PIPELINE.md)：11,793 文件覆盖清点、3,992 结构字段、376 隔离字串候选，以及 BGR/TXRS 图片文字调查。提取完整范围与实际可回写范围分开记录；流程完成前不请求阶段性游戏测试或自行运行游戏。
-
-简体字覆盖新增 [NATIVE_GLYPH_MAPPING.md](docs/NATIVE_GLYPH_MAPPING.md) 的私有原生编码候选及可复现字形增量构建，实际两套字体静态生成6字。该候选未部署、未游戏验收，全文译文确定后统一重建全部映射与资源。
-
-文本框换行另有字符步长规则差异，已建立 [TEXT_LAYOUT_COMPATIBILITY.md](docs/TEXT_LAYOUT_COMPATIBILITY.md) 的版本锁定进程内修正；原DLL不变，自建镜像夹具和4,795个私有码静态模型通过。未启动游戏，不以标签显示推定对话可用。
-
-
-## 显示域与固定缓冲区补充
-
-静态消费者证据：SGI、ITM、ABI按数值ID查找，名称存在动态显示路径，不据此自动翻译内部动作/对象标识。ITM说明从记录`+0xA8`进入字库测量。ABI菜单`%20s - %2dTP`中20是最小宽度而非截断长度。ABI原生读取64名称字节，提取器保留已核对的60字节范围与后续原字节。
-
-ITM的100字节槽不是安全显示长度证明。MCAlpha `0x5206bbbb`的双名称提示使用132字节局部缓冲区，原格式固定开销52字节，两个名称合计最多79字节（含末尾NUL后的可用量）。单名称提示另有90/102字节限制。未来固定资源回写必须同时核对实际格式模板和每个组合容量，不能只验证磁盘槽。
-
-MCAlpha的原生字库提示模板与MessageBoxA诊断分开处理；后者不是Chi字库路径，私有双字节映射不得写进系统ANSI消息。RT_DIALOG101/lang1042为UTF-16对话框，1498字节、32控件，必须单独结构重建与布局验证。MCSetup为独立GDI/系统消息显示域，`굴림`是字体查找标识，不翻译为普通文案。
-
-MCBeta版本/资源显示保护组件性质，不将其假定为第二套游戏引擎；光盘/驱动/序列号界面独立记录，保持保护逻辑及资源原样。静态视频清点另发现MOV/*.BMC使用BIKi魔数；MOV.pak含3个连续Bink成员，其中长片尾存在烧录署名文字，仍需转录、权限分类和构建验证。
-
-
-## 结构文本完整候选
-
-当前catalog的4,137字段已全部提交源绑定目标，构建器结合已确认的数值ID查询与显示消费者，仅重写批准的名称/说明槽。范围为423份非空FPB及ABI、ITM、SGI、CHA各一份。其他商业文件与存档不作为修改目标。结构完整状态不覆盖图片、视频、系统对话框或读档后角色名称的进程内显示适配。
-
-## 媒体显示域验证
-
-game_native_font、UTF-16 RT_DIALOG与MessageBoxA分别处理。13处原生字段的私有字槽按完整1,898字形映射编码/逆解码；9处ANSI系统诊断保持原字节，尚未提供Unicode适配。MCAlpha源大小和全SHA-256锁定，数据槽和资源Size之外的字节不改；可执行节进一步逐字节比较。未载入或执行商业DLL。图片tile布局只取得静态证据，不能当作运行时绘制路径证明。见MEDIA_LOCALIZATION.md。
-
-系统提示Unicode候选新增9字段6消息、默认关闭的版本锁定MessageBoxA导入适配及自建无窗口回归；详见docs/SYSTEM_MESSAGES.md。未启动游戏、未部署到安装目录；完整候选结合及动态私有字槽参数仍待处理。
-
-最新范围与全文结合：旧存档名字、开发人员名单明确不处理；名单PAK整份保护原字节。第一套誓言可读tile、候选模块和1,898字形系统参数转换已进入增量包；完整结合、安装/回滚及未执行的游戏QA见docs/LOCALE_PACKAGE.md。
-
-开头SOFTMAX Logo按直接用户决定整段原样保留，MOV/0023.BMC不进入补丁清单；曾含Logo译文的未发布候选已撤回。
-
-无盘启动候选：5字节源摘要锁定补丁、光驱检查模型、隔离入口及独立副本回滚见[DISC_GATE.md](docs/DISC_GATE.md)。游戏未启动，完整无盘游玩尚未验收；未挂载镜像或修改保护驱动。
-
-原生BGRA字形覆盖与18字节保存地点完整加载/保存/显示链已核对，见[显示反馈修正](docs/UI_READABILITY_FIX.md)。磁盘商业模块不变，自有profile只在版本锁定进程内安装适配。
-
-## 战斗菜单宽度断言（2026-10-20）
-
-资源变体选择与宽屏画布分离，两处源锁CMP改读原生物理宽度。原指令复现Line169、生产比较回归、晚期动作诊断及验收边界见[战斗菜单调查](docs/BATTLE_MENU_WIDTH_ASSERTION.md)。
-
-## 伤害数字真实绘制链（2026-10-23）
-
-实际角色头部类别、模型屏幕位置、原生数字资源、透视UI根相机、ASURA队列与D3D7 XYZ提交已纳入
-可复现离线回放；生产查询桥使用真实编译ABI，自有隐藏离屏GPU独立比较头部与数字像素。
-真实绘制链补充、源基线区分和未覆盖边界见[伤害投影修正](docs/DAMAGE_PROJECTION_REPAIR.md)。
-
-## 一次性连招辅助原生结算（2026-10-23）
-
-`0x24`仅决定按键接受窗，`0x25`决定结算精准窗；记录三击不等于精准三击。
-生产辅助读取二者，按精准窗安排边沿并对actor/action和tick/count回退取消请求。
-真实配置/动作记录、原生监听/计时/评分/动作选择及明确边界见
-[辅助判定链修正](docs/COMBO_ASSIST_CHAIN_REPAIR.md)。
-
-## 通用模型与随机遇敌（2026-10-23）
-
-现场声道饱和、原生3D池预算、DS3D7软件首选、精确后备及EBP调用桥见
-[声音后端候选](docs/AUDIO_PROVIDER_POLICY.md)。黑屏与通用卡墙仍为开放问题。
-
-Asura 两条基础 renderer 的直接绝对骨骼调用与 MCAlpha 派生实现不同，资源句柄表也不同；现统一接入显示相位。F5 只包围随机遇敌判定，不改剧情战斗。地址、摘要、静态证据及验证边界见 [发布功能调整](docs/RELEASE_CONTROLS_2026-10-23.md)。
-
-## 剧情字幕与最终画面层（2026-10-25）
-
-全量Field音频审计、原黑幕上方字幕、真实音频生命周期、首次F5后缓冲提示、
-60帧CG转场渲染历史隔离及验证边界见 [剧情画面层](docs/STORY_OVERLAY.md)。
-
-## v1.0 桌面入口与紧凑配置
-
-已验证：`src/desktop/Entry.cs` 分别编译配置与游戏 WinExe，两份入口各 8192 字节，读取 EXE 所在目录而非调用端工作目录。配置入口以隐藏子进程调用 `config/Configure.ps1`；游戏入口以隐藏子进程调用 `Start.ps1 -Recipe configured`。正常使用无控制台窗口；错误提示关联 用户缓存目录的 `Configure.log` 或 `Game.log`。退出码透传，标准输出与错误异步写入日志，避免管道阻塞。
-
-`--verify-only` 在配置入口映射为 WPF `-SelfTest`，在游戏入口映射为 `-VerifyOnly`；两条路径均不启动商业游戏。窗口宽高由 1040×850 收紧为 790×670 DIP，显示选项布局与页脚同步收紧。发布器绑定通关归档摘要，保留 814 份游戏资源与修复 DLL 原字节，更新启动器、脚本、EXE 入口、说明与清单。共享目录部署使用 `tools/deploy_desktop_entries.py`，按文件保存原字节与前后摘要；独立副本回滚核实摘要后恢复，存档及设置不写入。
-
-## 用户数据路径与原生缓存边界
-
-已验证：PowerShell 与小型 EXE 对安装根目录执行完整路径规范化、去除末尾分隔符、Invariant 大写，再对 UTF-8 字节计算 SHA-256，取前16位小写十六进制作为安装标识。用户数据根为 `%LOCALAPPDATA%\MagnaCarta\Installations\<id>`。迁移加安装级互斥锁；仅缺少用户配置时导入旧配置，验证后原子写入。默认 GUI 与游戏入口读取同一用户配置；显式夹具 SettingsFile 参数继续保留。
-
-原生 overlay 启动器保持游戏与模块指纹守卫。profile/log 除原有 cache 布局外，仅允许当前 LOCALAPPDATA 下项目专属 Installations、16位标识、cache 层级及固定文件名；canonical 校验拒绝越界与路径穿越。原生修复 DLL 不重建；仅启动器更新。游戏显示 INI 的引擎接口保持原位置，不将可变工具设置迁移等同于整个游戏目录完全只读支持。
-
-## 编译式桌面入口
-
-配置、启动和覆盖校验实现迁入 src/desktop 的 C#；数据仍为结构化语言资源，打包时内嵌。清单自摘要边界、设置路径、回滚预检与离线验收边界见 [编译式桌面入口](docs/COMPILED_DESKTOP_RELEASE.md)。
-
-
-## 根目录配置和按需提升令牌
-
-桌面 revision 4 的 Settings.PathFor 指向安装根目录 enhancements.json。
-Settings.Initialize 优先保留根目录设置，缺失时从旧用户设置、旧 config 目录依次导入，
-保留来源原文件。Elevation 在修改前探测目录创建权和现有文件写入权，拒绝时通过 runas
-重启同一编译式入口；父进程不占用子进程日志或互斥锁。asInvoker 清单禁用隐式 VirtualStore，
-提升令牌不以修改 ACL 代替。UAC 取消退出码 1223；已提升实例不递归重启。
-受限 ACL 回归与 UAC 人工验收分别记录，详见 docs/COMPILED_DESKTOP_RELEASE.md。
+- 配置、启动与覆盖校验已全面迁入 `src/desktop/` C# 实现，结构化语言资源在打包时内嵌，详见 [编译式桌面入口](docs/COMPILED_DESKTOP_RELEASE.md)。
+- **根目录配置**：revision 4 中 `Settings.PathFor` 指向安装根目录 `enhancements.json`；`Settings.Initialize` 优先保留根目录配置，缺失时依次从旧用户设置和旧 `config/` 目录导入（保留来源原文件）。
+- **按需 UAC 提权**：`Elevation` 在写入前探测目录创建权与现有文件写入权，被拒绝时通过 `runas` 重启同一编译式入口，父进程不占用子进程日志或互斥锁；`asInvoker` 清单禁用隐式 VirtualStore，UAC 取消返回退出码 `1223`，已提权实例不会递归重启。受限 ACL 回归与 UAC 人工验收分别记录于 [编译式桌面入口](docs/COMPILED_DESKTOP_RELEASE.md)。

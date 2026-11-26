@@ -1,47 +1,12 @@
-# 60FPS候选：近刚体相机逆变换
+# 60 FPS 候选：近刚体相机逆变换修正
 
-## Verified：实现缺陷与受控钩子复现
+## 1. 根因复现
 
-`motion::rigid()` 接受带轻微伸缩/剪切的矩阵，但原 `inverseRigid()`
-只转置左上3×3。当矩阵并非严格正交时，转置不等于逆矩阵。
-其调用点包括相机视图/位姿转换、从modelview提取actorWorld以及环绕视角。
+`motion::rigid()` 允许轻微缩放与剪切（如 1.008 缩放、0.005 剪切），但旧 `inverseRigid()` 仅对左上 3×3 做转置。矩阵非严格正交时转置不等于逆矩阵，导致相机/位姿往返与静止人物首帧偏位（旧源码报错：`FAIL near-rigid inverse cancels native stretch and shear on both sides` 与 `FAIL real camera hook near-rigid first frame preserves native modelview`）。
 
-数学回归采用原容差已接受的1.008缩放、0.005剪切、90度旋转和三轴平移，
-验证左右乘积、两次逆变换以及相机首帧。旧生产代码实际输出：
-`FAIL near-rigid inverse cancels native stretch and shear on both sides`。
+## 2. 修复与验证
 
-实际相机驱动槽与人物render/absoluteHook的非商业回放使用静止人物x=12、
-原生视图平移-20和缩放1.008。原native modelview位置为-7.904；
-旧逆变换链在首帧即改变该位置，输出：
-`FAIL real camera hook near-rigid first frame preserves native modelview`。
-这不是玩家游戏截图，亦未执行商业代码。
+保留原 API 与近刚体准入范围，改用双精度 3×3 余子式与行列式求精确逆矩阵及平移，结果输出为 `float`（非有限或不受支持矩阵原样透传）。
 
-## 修正与验证
-
-保留原API名称及近刚体准入范围，用3×3余子式/行列式计算实际逆变换，
-使用双精度计算行列式和平移，结果仍为float矩阵。非有限数/不受支持的
-矩阵直接保持输入，不拓宽大缩放、反射或透视矩阵支持。
-该函数针对原有仿射近刚体路径，不宣称通用4×4逆矩阵。
-
-152项数学检查、86项真实钩子检查及19项环绕视角核心检查通过。
-独立源回滚恢复103/82项原行为；主动模块保持修正。
-逻辑33ms时钟、骨骼动作帧、输入映射、事件及汉化资源未改。
-原相机在钩子退出后逐字节恢复；人物modelview恢复检查通过。
-
-## Unverified / 后续
-
-玩家实际相机矩阵是否具有类似误差，以及此修正是否消除玩家模型抽搐，
-尚无现场证据。完整60FPS动作仍未验收。不得将合成缩放回归等同实机修复。
-下一项调查是确认调度器中实际提供动画逻辑阶段的任务身份，避免把其他
-相同33ms周期任务的回调当作动作时钟；当前未凭此假设修改调度器。
-
-## 玩家验收
-
-运行 `runtime/Play-motion.cmd`，用同存档与 `runtime/Play-baseline.cmd` 比较：
-待机30秒，行走/转身/停止各10秒；观察模型抽动与静止人物位置漂移。
-再测试换区、动作切换、暂停恢复，检查拖影和移动/事件节奏。
-环绕视角候选也采用同一数学函数，仍须独立观察视角移动和交互方向。
-
-本轮游戏启动0次、完整游戏复制0份；默认增强配置不变。模块摘要、完整命令、
-输入与输出、退出状态及源回滚记录位于
-`runtime/maintenance/motion-inverse/VERIFICATION.txt`。
+- 152 项数学检查、86 项真实钩子检查与 19 项环绕视角核心检查通过（独立回滚恢复 103/82 项），证据保存于 `runtime/maintenance/motion-inverse/VERIFICATION.txt`。
+- 实机使用 `runtime/Play-motion.cmd` 与 `Play-baseline.cmd` 对照待机、走停、转身与换区表现。

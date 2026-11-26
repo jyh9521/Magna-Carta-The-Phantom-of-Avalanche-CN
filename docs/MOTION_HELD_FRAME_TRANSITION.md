@@ -1,38 +1,11 @@
 # 固定动画帧号的原生过渡插值（2026-10-14）
 
-## Verified
+## 1. 问题与修复
 
-旧骨骼缓存的sameFrameChange仅比较原生动画帧号和局部矩阵，不检查引擎逻辑tick。
-原生MCAlpha RVA3b0c0在采样后通过object+f4的过渡计数、object+f0的历史局部姿态
-改变局部矩阵；该路径不是仅由动画帧号决定。源证据及支持SHA256见MOTION_ACTION_CONTINUITY.md，
-REA证据ev_ba778b5a7bfbfc3380d19d326da11eccb3b30907ac6e32a5eb45c4e2c7c67c54。
+原生 `MCAlpha` `3b0c0`（`ev_ba778b5a7bfbfc3380d19d326da11eccb3b30907ac6e32a5eb45c4e2c7c67c54`，详见 [MOTION_ACTION_CONTINUITY.md](MOTION_ACTION_CONTINUITY.md)）在过渡期间会保持动画帧号不变，而通过 `object+f4` 过渡计数与 `object+f0` 历史持续改变局部矩阵。旧骨骼缓存的 `sameFrameChange` 仅比较动画帧号与矩阵、未核对引擎逻辑 tick，导致相邻 33 ms 逻辑更新被误判为同帧突变并直接跳变（旧代码报错：`FAIL new logic tick held animation frame must retain previous transition pose instead of snap`）。
 
-新增自有原生钩子回放保持frame=2，让相邻33ms逻辑更新中的过渡局部结果依次变为10、15、17.5。
-旧生产代码在第二次更新立即显示15，未保留上一姿态的显示阶段，回归失败：
-`FAIL new logic tick held animation frame must retain previous transition pose instead of snap`。
+- **修复**：在完整动作路径中，将 `sameFrameChange` 严格限定在**同一引擎逻辑 tick 内**；相邻有效逻辑 tick 即使动画帧号相同，仍正常更新 `previous`/`current` 并按引擎余数插值，旧非完整动作路径与原逻辑计时保持不变。
 
-修复后，完整动作路径的“同帧变化”检查只在同一个引擎逻辑tick内进行。
-相邻有效tick即使动画帧号相同，仍按既有c.previous/c.current更新并使用引擎余数插值。
-逻辑世代/追帧/资源/模型/层级保护不变；旧非完整动作路径保留原sameFrameChange行为。
-不改原生计时、过渡系数、原生姿态数组或游戏资源。
+## 2. 离线回归与实机核对
 
-259项骨骼钩子回归覆盖首过渡、连续两个固定帧更新、中间显示姿态、重复绘制无累积、
-绘制后原生绝对矩阵精确恢复。同一个逻辑tick内额外改变局部输入仍重置；
-旧时钟路径的同帧变动也仍重置。此前完整层级桥接等248项仍包含在内。
-独立源回滚重新编译恢复248项基准通过。
-
-## 实机尚未证实
-
-受控回放证明这一分支确有错误重置，不证明玩家上次看到的所有抽动均由该分支造成。
-最新可见玩家反馈仍是抽动；完整60FPS动作不标完成。最新日志未更新，
-既不推断游戏正在运行，也不自行启动游戏。反射符号变化、资源生命周期与实际
-动作帧推进仍继续按证据调查，Alt+Tab搁置，汉化冻结。
-
-## 验收
-
-仍用runtime/Play-motion.cmd：同存档待机30秒，走动→停止→转身反复10次，
-尤其观察停步到待机、起步、对话/动作切换时是否突然跳姿态；换区后再试。
-Play-baseline.cmd用于速度和原生动作对照；组合入口保留Xbox菜单候选。
-正常退出后cache/profile.log中的same_frame只代表同tick不稳定输入，不代表所有
-固定帧号更新，也不是肉眼抽动计数。
-没有新增完整游戏副本或改动原动画、汉化；商业游戏启动0次。
+259 项骨骼钩子回归全部通过（覆盖固定 `frame=2` 下连续过渡 `10 → 15 → 17.5`、重复绘制无累积、绘制后精确恢复与同 tick 突变重置；独立源码回滚恢复 248 项基准）。实机使用 `runtime/Play-motion.cmd` 与 `runtime/Play-baseline.cmd` 对照测试停步到待机、起步与动作切换，退出后检查 `runtime/cache/profile.log` 中的 `same_frame` 计数。

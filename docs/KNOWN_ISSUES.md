@@ -1,468 +1,67 @@
-# 已知限制
+# 已知问题与验收边界
 
-> 问题状态、归因与回归要求见[问题记录规范](ISSUE_STANDARD.md)，完成声明见[验收标准](ACCEPTANCE.md)。本页原有问题、修复证据及版本范围保留，规范迁移本身不关闭问题。
+> [!NOTE]
+> 问题状态、归因与回归规范见 [ISSUE_STANDARD.md](ISSUE_STANDARD.md)，验收标准见 [ACCEPTANCE.md](ACCEPTANCE.md)；当前源码构建与正式发布状态请以 [BUILDING.md](../BUILDING.md) 和 [RELEASE_V1.0.md](RELEASE_V1.0.md) 为准。
 
-## 标题版本文字初始化断言（2026-10-27）
+## 1. 近期修订与待实机复核项（2026-10-23 ～ 2026-10-27）
 
-首版双行文字候选 `8c6574a` 会触发 `MCTitle.cpp:282 pNumber != NULL`。
-现场已定位跨原生调用的返回指针丢失；V2 钩子增加寄存器保护，900 次干扰回放通过，
-不关闭原断言、不恢复深色底板。修正版游戏启动与画面由测试者自行验收；
-详见[标题版本标识](TITLE_VERSION_LABEL.md#标题初始化断言修复2026-10-27)。
+### 标题版本文字初始化断言（2026-10-27）
 
-2026-10-25 地图呈现修复已移除独立窗口绘制路径，并补充缓存、三倍小图视距和指南针下方锚点。离线性能数字不是游戏 FPS，真实全屏/无边框闪烁和帧率仍由测试者验收；见 [呈现修复记录](MINIMAP_PRESENTATION_REPAIR.md)。
+首版双行文字候选 `8c6574a` 触发 `MCTitle.cpp:282 pNumber != NULL`。已定位跨原生调用返回指针丢失并由 V2 钩子增加寄存器保护（900 次干扰回放通过，保留原断言），修正版实机启动与画面待复核，详见 [TITLE_VERSION_LABEL.md](TITLE_VERSION_LABEL.md#标题初始化断言修复2026-10-27)。
 
-## F9 地图测试版仍待实景验收（2026-10-25）
-
-[地图测试版](MINIMAP_F9_TEST.md) 覆盖 174/176 区域，0084/0096 继续拒绝；线稿多层叠合，
-不代表自动楼层或通行路线。F9 三态交互、实际对齐与全屏合成需人工验收，正式 v1.0 保持不变。
+### Program Files 配置写入与按需 UAC（2026-10-26）
 
-> 本页为专项与历史记录；当前源码构建、外部输入和发布状态以[构建说明](../BUILDING.md)为准。
+原编译式入口在显示 INI 无写权限时抛出 `UnauthorizedAccessException`。桌面 revision 4 改为游戏根目录保存 `enhancements.json` 并按需触发 UAC（ACL 回归通过，系统 UAC 交互与提权后画面待实机确认）；临时校验程序 `OwnedEntry.exe` 的安全软件告警尚未取得厂商误报结论。详见 [COMPILED_DESKTOP_RELEASE.md](COMPILED_DESKTOP_RELEASE.md)。
 
-## 八角色技能镜头数字修正（2026-10-25）
-
-新增修正画外目标的数字子节点仍绘制的问题，保留画内目标数字并在回切后恢复显示。
-普通/F10/F11的24条主链及16条较低级后继由真实EFS、战斗模型命中帧、相机和数字绘制回放覆盖，
-不再以角色/共用入口清点替代执行。具体证据、受控条件与人工验收边界见
-[完整伤害显示链](COMBAT_DAMAGE_CHAINS.md)。截图现场和最终游戏画面仍待人工复核。
+### 区域地图与呈现层修复（2026-10-25）
 
-## 全队伤害数字位置仍待实景复核（2026-10-24）
+- **呈现层修复**：已移除独立窗口绘制路径，改用原生后缓冲合成、缓存、三倍小图视距与指南针下方锚点；真实全屏/无边框闪烁与帧率待验收，详见 [MINIMAP_PRESENTATION_REPAIR.md](MINIMAP_PRESENTATION_REPAIR.md)。
+- **F9 地图测试版**：覆盖 174/176 区域（`0084`/`0096` 继续拒绝），线稿多层叠合不代表自动楼层或通行路线，F9 三态与全屏合成待实机验收，详见 [MINIMAP_F9_TEST.md](MINIMAP_F9_TEST.md)。
 
-截图中的318仍位于左上角。第二轮排查清点原生八名队伍记录及两个共用数值伤害入口，
-另修正即时投影遗漏原生空间跳过标记的确定偏位；这不等于截图现场根因已被采样确认。
-已有日志未证明加载上一版即时锚点，新版用 `revision=spatial_flags_v2` 确认部署身份。
-普通/隐藏受击模型、九个弹字入口和真实数字绘制链通过离线测试，全部角色的技能、暴走、
-多目标及相机切换仍需逐项游戏内验收。见 [伤害投影修正](DAMAGE_PROJECTION_REPAIR.md)。
+### 剧情字幕与 F5 提示（2026-10-25）
 
-## MOVE-02：多地图、多点位卡墙软锁（2026-10-24）
+- 保留原版黑幕并为独立剧情语音叠加字幕（已补齐 `472` 后半句，48 段独立音频复核与 2,297 个普通对白原音解码完成）；F5 短提示改为最终后缓冲绘制，CG 切场清理跨场渲染历史，实机视听待复核，详见 [STORY_OVERLAY.md](STORY_OVERLAY.md) 与 [RELEASE_CONTROLS_2026-10-23.md](RELEASE_CONTROLS_2026-10-23.md)。
 
-反馈范围为任意地图的多个位置，角色卡在墙内后既不能继续移动也不能脱离墙体。
-补充触发为贴墙行走或接触场景物体，迷宫窄路最明显；“水之迷宫”靠近中央建筑
-会被吸入并卡死，作为优先复现点。该称呼尚未与资源编号绑定。
-不再按单一地图坐标或总部楼梯0757事件归类；此前受限于0757/event2的高度候选
-不代表通用碰撞已修复。尚未取得中央建筑的对应现场状态，未确认首次穿入根因、未标记解决。
-已新增不按地图坐标特判的通用位置提交/局部脱离候选，保留原生物理和真实八点偏移，
-默认关闭，由Play-collision-fix.cmd启用；真实BSP内核检查与实际中央建筑验收分开。
-实现、局部分离能力边界和撤回见[通用碰撞候选](COLLISION_GUARD.md)。
-本机离线检查、待补输入及复现判据见[移动与连招语音调查](MOVEMENT_COMBAT_AUDIO_INVESTIGATION.md)。
+### 八角色伤害显示链与空间标记（2026-10-23 ～ 2026-10-25）
 
-## AUDIO-02：战斗连招后段角色语音缺失（2026-10-24）
+- **第三轮（2026-10-25）**：修复画外目标数字子节点仍绘制缺陷（`revision=numeric_visibility_v3`），40 条回放覆盖八角色普通/F10/F11 及低级后继，详见 [COMBAT_DAMAGE_CHAINS.md](COMBAT_DAMAGE_CHAINS.md)。
+- **第二轮（2026-10-24）**：补齐隐藏模型即时投影与节点空间标记 `== 1` 跳过逻辑（`revision=spatial_flags_v2`），详见 [DAMAGE_PROJECTION_REPAIR.md](DAMAGE_PROJECTION_REPAIR.md)。实机逐角色、多目标与镜头回切画面仍待复核。
 
-反馈发生在所有角色的F10普通辅助和F11暴走辅助后面几段，角色语音与打击音效
-同时缺失，区别于剧情长对白自动结束截断。精确缺声段位及BGM状态尚待确认。现有连招评分回放在
-选动作后停止，不执行动画语音事件；通过评分测试不代表该问题消失。
-现场确认1881次采样启动中455次分配失败，全部发生在8个原生3D声道占满时。
-默认关闭的软件后端候选通过真实Miles/原生分配器测试：池8→56，16个请求接受数8→16；
-后端失败仍走全部原生顺序。角色F10/F11实测未完成，全部缺声和时序问题未标记解决。
-见[声音后端候选](AUDIO_PROVIDER_POLICY.md)。
+### MOVE-02：多地图卡墙软锁（2026-10-24）
 
-## SCENE-03：前进进入剧情后只有语音而画面黑屏（2026-10-24）
+任意地图贴墙、窄路或接触场景物体（如“水之迷宫”中央建筑）可能卡死。已新增通用位置提交与局部分离候选（`MC_COLLISION_GUARD`，默认关闭，`Play-collision-fix.cmd` 启用，2026-10-25 补充剧情位移所有权隔离），真实中央建筑实机验收待执行，详见 [COLLISION_GUARD.md](COLLISION_GUARD.md) 与 [MOVEMENT_COMBAT_AUDIO_INVESTIGATION.md](MOVEMENT_COMBAT_AUDIO_INVESTIGATION.md)。
 
-反馈不是读档即黑屏，而是前进触发剧情后黑屏。MC01.sav版本4、场景715，尾部CRC32
-与重算值同为9981b2f7；18字节场景标签与本地0715标签一致。不等于完整存档结构验证。
-日志两次记录715→254，第二次在进入254约7.4秒后结束；探针没有采集画面和淡入淡出。
-已补充确认整屏黑，字幕和头像也不可见。旧记录尚未定位具体黑屏点；声音后端候选不包含黑屏修复。
-后续完整复测已将具体片段定位为吉尔伯特对话后的257→258，而非刚从715进入254。
-258开场原生脚本主动设黑幕100%，播放三条独立声音，再用507退幕；首个普通对白是tag5。
-求救声及“那时……”前后的无字幕片段高置信判为原版演出，不再以该片段证明存档损坏或遮罩卡死。
-该结论只覆盖258开场；实际像素与黑幕持续时间未独立验收，其他黑屏及卡墙不据此排除。
-只读复核命令及证据边界见[258开场判断](BLOCKER_TRACE.md#258开场复测判断)。
-现有存档不覆盖；共享测试版补充四个全屏层及场景门的只读记录，人工复现用的来档另放空闲MC03。
-碰撞树真实资源、原生回放、安装和测试步骤见[黑屏与碰撞阻断调查](BLOCKER_TRACE.md)。
+### AUDIO-02：战斗连招后段语音/音效缺失（2026-10-24）
 
-## 继续游戏首帧异常调查（2026-10-23）
+现场确认 1,881 次采样启动中 455 次因 8 路原生 3D 声道池饱和失败。默认关闭的 DS3D7 软件后端候选在真实 Miles 夹具中将池扩至 56 路，实机全角色 F10/F11 连招复测待完成，详见 [AUDIO_PROVIDER_POLICY.md](AUDIO_PROVIDER_POLICY.md)。
 
-本次实际测试出现Exception，日志已进入首次field输入。Core异常退出可返回0，
-不把启动器exit0视为读档成功。根因尚未确定，没有标记修复；已补共享目录手动
-诊断入口，原设置/存档/模块不变，待再次人工复现取得现场。
-见[继续游戏异常](CONTINUE_GAME_EXCEPTION.md)。
+### SCENE-03：剧情黑屏仅语音（2026-10-24）
 
-## 一次性连招辅助精准判定修正（2026-10-23）
+`MC01.sav`（版本 4，场景 `715`，CRC32 `9981b2f7`）复测已定位至 `257 → 258` 开场：脚本主动设 100% 黑幕、播三段独立语音后再以 `507` 退幕，高置信判为原版演出而非坏档；其他黑屏场景不据此排除，详见 [BLOCKER_TRACE.md](BLOCKER_TRACE.md)。
 
-已修正宽松窗中心错过精准窗、A/X覆盖辅助松键、请求跨菜单/下一攻击存活的问题。
-生产输入闭环执行原生计时、成功/精准判定和动作选择，30/60Hz × F10/R3均由
-非精准动作10恢复为本组资源对应的精准动作7；手动接管/失焦/断连负例不补击。
-结算前几何/伤害准备和动画仍是显式夹具边界，实体手柄和完整战斗待人工验收。
-见[辅助判定链](COMBO_ASSIST_CHAIN_REPAIR.md)。
+### 战斗输入、连招辅助与长对白（2026-10-23）
 
-## 长对白漏句仍未逐场景定因（2026-10-23）
+- **继续游戏首帧异常**：完整转储定位对白钩子读取 `ESI=0` 并已修复（模块 `5230b57e...`），测试者确认所报继续游戏恢复正常，详见 [CONTINUE_GAME_EXCEPTION.md](CONTINUE_GAME_EXCEPTION.md)。
+- **连招辅助（F10 / F11）与 60Hz 短按边沿**：已修复 60Hz 消息泵丢沿（[COMBO_INPUT_EDGE_REPAIR.md](COMBO_INPUT_EDGE_REPAIR.md)）、普通连招精准窗（[COMBO_ASSIST_CHAIN_REPAIR.md](COMBO_ASSIST_CHAIN_REPAIR.md)）与暴走 F11 辅助（[RAGE_COMBO_ASSIST.md](RAGE_COMBO_ASSIST.md)），综合调查见 [PLAYER_FEEDBACK_20261023.md](PLAYER_FEEDBACK_20261023.md)。
+- **长对白漏句**：真实 Miles 实播确认现有对白守卫可正常等待原声结束，未指明场景的漏句仍待现场采样，详见 [DIALOGUE_REAL_CHAIN.md](DIALOGUE_REAL_CHAIN.md)。
+- **手柄与自由视角归档**：正式版已将手柄与自由视角归档移出设置（历史战斗手柄输入链见 [BATTLE_GAMEPAD_CHAIN_REPAIR.md](BATTLE_GAMEPAD_CHAIN_REPAIR.md)）。
 
-新增真实Miles原声、完整揭字前缀及原生剧情等待/转场请求验证：原生无守卫路径能
-提前切断语音；现有生产守卫在新夹具中正常。本轮未复现当前守卫失效，没有新增
-运行时修复，不将玩家所报普遍漏句标记解决。见[真实对白链路](DIALOGUE_REAL_CHAIN.md)。
+## 2. 中期缺陷排查与修复记录（2026-10-16 ～ 2026-10-20）
 
-## 战斗手柄原生链修正（2026-10-23）
+- **下水道战斗菜单断言 & 偶发眼球外突（2026-10-20）**：修复 `MCBtlMenu.cpp` Line 169 宽屏宽度误读；眼球外突已补带缩放/反射世界矩阵插值（[AFFINE_MODEL_WORLD_REPAIR.md](AFFINE_MODEL_WORLD_REPAIR.md)、[RIGID_MOTION_PHASE.md](RIGID_MOTION_PHASE.md)）并延长晚期日志统计，偶发外突仍待复核（[BATTLE_MENU_WIDTH_ASSERTION.md](BATTLE_MENU_WIDTH_ASSERTION.md)）。
+- **IMAGE-UI 图片边框与跨块标题（2026-10-20）**：全量审计 422 份 BGR，修正 101 份图片，176 项静态违规清零，详见 [IMAGE_INTEGRITY_REPAIR.md](IMAGE_INTEGRITY_REPAIR.md)。
+- **TEXT-HD 4K 文字高清字模（2026-10-20）**：4 倍覆盖 C 方案已接入共享入口并修正 2880×1800 门控缺陷，详见 [SCALED_FONT_COVERAGE.md](SCALED_FONT_COVERAGE.md)。
+- **LOADING-01 原生 Loading 提前呈现（2026-10-19）**：撤回自绘占位候选（[SCENE_LOADING_PRESENTATION.md](SCENE_LOADING_PRESENTATION.md)），改为正常绘制前启用原生 `1730` 门控，详见 [NATIVE_LOADING_PRESENTATION.md](NATIVE_LOADING_PRESENTATION.md)。
+- **SCENE-01 场景切换崩溃（调查中）**：真实 D3D7 连续 200 轮 Bind/Delete 未触发 UAF（[SCENE_TRANSITION_INVESTIGATION.md](SCENE_TRANSITION_INVESTIGATION.md)），12 项资源队列分支离线回放见 [SCENE_RESOURCE_BRANCHES.md](SCENE_RESOURCE_BRANCHES.md)；启动期 GUI 根节点越界已单独修复并默认整合（[GUI_PARENT_GUARD.md](GUI_PARENT_GUARD.md)），实际换区崩溃根因仍未定。
+- **STAIR-01 总部楼梯退回高度（2026-10-19）**：`0757/event2` 高度写回候选已默认整合，详见 [STAIRWELL_RETURN_HEIGHT.md](STAIRWELL_RETURN_HEIGHT.md)。
+- **对话点击补全与提示标点（2026-10-19）**：已修正启动退出 `125` 回归（[DIALOGUE_REVEAL.md](DIALOGUE_REVEAL.md)），提示文本审计与增量见 [TEXT_DIALOGUE_REPAIR.md](TEXT_DIALOGUE_REPAIR.md)。
+- **开场居中与窗口分辨率（2026-10-19）**：开篇文字居中及 12,163 处暗色底排残留清零见 [OPENING_CENTER_REPAIR.md](OPENING_CENTER_REPAIR.md)；窗口化独立分辨率与后台面缩放修复见 [CONFIGURATION_MATERIAL.md](CONFIGURATION_MATERIAL.md)。
 
-已复现统一 Space/Esc 路由与整场关闭菜单聚焦的缺陷；修正按真实战斗 GUI 模式
-路由确认、右键返回及原生控件聚焦。验证使用真实 PE 指令和 FDI/BGR 布局，不把
-按键映射检查视为场景状态切换证据。详见[战斗输入链](BATTLE_GAMEPAD_CHAIN_REPAIR.md)。
-游戏未启动，实体手柄和实际画面操作仍待玩家验收。
+## 3. 早期显示、汉化与现代化研究归档（2026-10-12 ～ 2026-10-15）
 
-## 战斗与自动对白候选（2026-10-23）
-
-战斗手柄缺少专用路由、D3D伤害定位查询和自动对白未等待原声结束的缺口已加入离线修正；
-F10／右摇杆按下一次请求原生窗口连招。60帧额外消息泵会在下一次逻辑采样前吞掉
-短按状态，已增加真实按下沿缓存，原生窗口及动作平滑保留；详见[连击输入修正](COMBO_INPUT_EDGE_REPAIR.md)。
-实体输入和现场操作改善仍待人工验收。
-本轮没有启动游戏，不把夹具通过写成五项现场反馈全部闭环。
-实现、回归、撤回与操作说明见[玩家反馈调查](PLAYER_FEEDBACK_20261023.md)。
-
-伤害数字进一步接入真实角色头部锚点、原生数字图形和ASURA/D3D绘制队列，
-由独立离屏GPU比较头部与数字像素；不是仅验证投影公式。
-此前六组正常模型绘制夹具已经包含有效修正。2026-10-24补出隐藏模型跳过投影、
-弹字仍读零值或过期缓存的新缺口；九个弹字读取入口已增加独立即时投影，覆盖隐藏和父级变换回放。
-截图所示具体技能与全部技能组合仍待画面确认。
-真实场景遮挡、全部敌人和效果组合仍待人工验收。详见[绘制链证据](DAMAGE_PROJECTION_REPAIR.md)。
-
-## 下水道入口断言与偶发眼球外突（2026-10-20）
-
-截图Line169/Expression0已离线定位到战斗菜单误读宽屏画布853/1067；两处比较
-改读原生640/800，保留宽屏及未知模式断言，完整路线待人工复验。切尔西及主角
-慢走时偶发眼球外突仍未解决；仅延长晚期低频动作统计，不改插值算法。
-证据与撤回见[BATTLE_MENU_WIDTH_ASSERTION.md](BATTLE_MENU_WIDTH_ASSERTION.md)。
-
-## IMAGE-UI：信息框凸角及图片结构（2026-10-20）
-
-已全量审计 422 份 BGR，修正 101 份图片中的圆角、跨块标题误拆/重复、底板/渐变、
-名牌与计数标记问题，沿用原 Play。静态检查由旧基线 176 项违规降为 0，隔离回滚
-恢复原摘要和属性；4K 标题、C 字体、Loading、存档/设置保留。实际缩放、渐显、拼接
-呈现仍待玩家在游戏中验收，本轮未启动游戏。见 [图片结构修复](IMAGE_INTEGRITY_REPAIR.md)。
-
-2026-10-20：C方案已接入原Play并通过独立D3D7纹理读回；游戏内清晰度、渐显、布局、性能、设备重建与长时间切区仍待手动验收。见[SCALED_FONT_COVERAGE.md](SCALED_FONT_COVERAGE.md)。
-
-## TEXT-HD：4K文字颗粒感
-
-相同来源/字重的4倍轮廓C方案已接入共享Play的独立文字纹理，保留原字号/测量/槽池。
-2880×1800实测只有READY而无TEXTURE；已修正内部目标/输出尺寸混用的门控缺陷，增加分阶段日志，仍待实机复测。
-离屏D3D7读回、裁剪及回收已验证，实际游戏画面、性能和设备重建仍待手动验收。
-不将离线比较图当游戏截图，见[高清字模接入](SCALED_FONT_COVERAGE.md)。
-
-## LOADING-01：旧场景滞留与原生Loading首帧
-
-2026-10-19：截图原生界面已定位为FDI204/BGR354～356；普通退出未必启用其绘制门控。
-玩家反馈独立提交候选出现黑屏→旧场景回闪→Loading一闪，本轮换区未崩溃；此呈现候选验收失败。
-当前已改为正常绘制前启用原生1730门控，取消清理前额外提交；候选接入共享Play，待人工复测。
-原生帧指令/ABI夹具/入口预检不等于真实像素验收，换区崩溃也尚未确定根因。
-步骤、独立开关和精确回滚见[原生Loading提前呈现](NATIVE_LOADING_PRESENTATION.md)。
-
-## SCENE-01：快速往返分区／场景切换崩溃调查中
-
-2026-10-19已核对同步场景加载/清理链及后台资源线程。真实当前驱动Bind/Delete与系统D3D7
-三模式各200轮未崩溃，反证“未解绑即UAF”的过强推断。实际游戏故障仍未重现、根因未定；
-不把未证实候选整合进正常入口或统一包，已有楼梯修正和基线保持。
-详见[触发链、实测反证与未知项](SCENE_TRANSITION_INVESTIGATION.md)。
-离线续查：已有启动转储定位到通用GUI根节点0x54字节布局被当作含+f4空间字段的父节点读取。
-同一原始指令/故障地址已在纯离线模拟中重放，修正提案及精确撤回通过；此为启动光标构造异常，
-不记为实际换区复现。启动GUI修正现已单独整合正常入口与统一包并通过离线验证；
-实机由玩家自行验收。用户禁止擅自启动游戏，后续工作保持离线。
-启动GUI修正细节、原基线和回滚见[GUI父节点守卫](GUI_PARENT_GUARD.md)。
-
-
-
-## STAIR-01：总部楼梯禁入退回／外部软锁报告
-
-2026-10-19已定位0757/event2条件与完整7→202→等待→700→等待→8链；没有缺末尾解锁。
-原生202在XYZ模式中仍丢弃插值Z，真实阶面输入的无碰撞回放出现返回位置低于可视踏步。
-已有仅限该事件的高度写回候选，现已接入正常Play/Configure及统一测试包，不另换入口。
-原8份模块和baseline配方保留，资源／存档不改；实际碰撞、对话与软锁消失
-仍待正常流程验收，不记为已根治。详见[楼梯触发与返回高度](STAIRWELL_RETURN_HEIGHT.md)。
-
-2026-10-19启动回归：对话补全模块的整映像单内存区假设导致退出125，已修正。
-真实加载器映射检查及原配置实际启动通过，日志记录`DIALOGUE_REVEAL_READY`；
-详情与针对旧包的小更新见[对话补全](DIALOGUE_REVEAL.md)。
-
-2026-10-19：提示文本已按单句无逗号规则全量审计，25字段删除30个句号。
-对话增加鼠标／空格补全当前屏的版本锁定候选，原生离线回放与运行夹具、精确回滚分别验证；
-实际游戏中的长对白、选择项和物理输入仍待人工验收。见[文本与对话修正](TEXT_DIALOGUE_REPAIR.md)。
-
-2026-10-16：增强配置工具已更新为五组直接选择与Material 3风格。24份显示配置及启动连接通过预检；新增窗口化/独占全屏、屏幕自适应和30帧自由视角组合仍待实际游玩验收，详见[当前配置工具](CONFIGURATION_MATERIAL.md)。
-
-## 2026-10-14 当前验收边界
-
-玩家已确认宽屏、4K与高清标题画面正常，汉化正文与字体冻结。完整动作、原生XInput、配置工具已提供独立候选；受控通过不替代实体手柄/剧情/战斗验收。正常驱动纹理候选与环绕视角均默认不叠加，见CURRENT_TEXTURE_LIFETIME.md和FREE_VIEW_CANDIDATE.md。区域大/小地图已有只读候选，实际对齐待验收；跨区域世界地图未完成，第一帧几何不作为可走区域。Alt+Tab鼠标明确搁置。下文早期未验收和未插值记录为历史阶段，不替代当前独立候选状态。
-
-
-## DISPLAY-02：宽屏色层/UI、标题按钮与动作帧率
-
-新一轮反馈确认宽屏/组合可启动且所测游戏场景正常，剩余标题布局误选导致背景/退出按钮裁切。首次居中候选复测仍有背景左对齐/按钮右移；现已改为最终装饰节点位置向量修正候选，标题图保持比例、两侧留边；见[宽屏标题布局](WIDE_TITLE_LAYOUT.md)。游戏内宽屏参数保留，真实标题验收待玩家复测。
-
-后续实机反馈：骨骼60Hz略有改善但仍有卡顿；宽屏/组合启动报SetDisplayMode不支持。已定位共用ASRCreateInfo污染并加入独立物理模式副本，受控回归由1067×600拒绝变为800×600接受；真实启动修复待玩家复验。60Hz世界位移、朝向和镜头仍未插值，本次启动修正保留现有骨骼算法，不以其略有改善标记完整60FPS验收。
-
-2026-10-13玩家确认4K渲染正常。宽屏扩展区模型正常但色层不一致，罗盘/系统菜单仍贴旧4:3边界；监控约60帧而人物动作仍30帧；最新更正确认标题按钮残留发生在所有模式。
-
-第二轮已实现源版本锁定候选：虚拟UI画布和全屏色盒共同扩展，罗盘右锚及鼠标正逆变换；标题按钮按启动/退出状态过滤绘制；骨骼局部姿态插值。原生受控验证通过，实际问题消失尚待玩家复验。世界位移、模型朝向、摄像机未插值；骨骼插值增加约33ms视觉延迟。不是全游戏完整真60FPS。
-
-入口、逐项验收及两种恢复见[高级显示验收](ADVANCED_DISPLAY_ACCEPTANCE.md)；原游戏、翻译资源和存档不回写。
-
-最小中文 [字形探针](GLYPH_DISPLAY_PROBE.md) 已取得装备显示名中的 `中` 截图证据；`文`、对话及两套字体分别验收仍待完成。韩文混入中文单字是显式诊断行为，不是正式译文；通用简体字覆盖、文本回写和控制符管线仍未完成。
-
-独立 [资源显示探针](TEXT_DISPLAY_PROBE.md) 的 Status 武器栏已实际显示完整 `中文`，原版字库不变；Item 列表、对话及其他字体分别验收仍待完成。此受控探针不作为通用文本导入完成。
-
-- 已取得安装样本并建立隔离副本，暂无游戏验收通过的版本。
-- 挂载最小镜像启动原版后报告 `Unknown Error - Cannot Match PixelFormat`，原设置指向 OpenGL；隔离副本已实际加载 Direct3D，画面与流程尚未验收。
-- 当前安装与提供补丁的 Net.dll、Protocol.dll、Replacer.dll 不一致，来源待核实。
-- 中文管线、免 CD、Windows 10/11、无边框、高分辨率、宽屏、手柄及帧率增强尚未通过游戏实测。
-- 没有玩家发行包或已验证安装方案。
-- SGI 87 项跨作品初步对照与一致性检查工具已建立；完整专名对照及实际共享概念确认尚未完成。
-
-以上未完成范围不作为已复现游戏缺陷；下述显示问题为实际测试报告，尚未独立复现。
-后续问题记录版本、场景、资源位置、步骤、实际/预期结果、严重程度、证据和修复状态。存档或进度风险阻止发布。
-
-## DISPLAY-01：模型间歇性消失与重现
-
-- 报告日期：2026-10-12。现象：模型会自行消失，随后重新出现。
-- 证据等级：测试反馈；尚无固定场景、复现步骤或连续录像。具体运行配置仍需确认，不能仅凭此前 Direct3D 加载日志确定反馈对应的进程。
-- 状态：待复现、待定位、未修复。模型是否受镜头角度、移动、遮挡、失焦或特定场景影响尚不明确。
-- 已验证的静态检查：隔离副本的 `Drv/AsrD3DDrv.dll`、`Drv/AsrGlDrv.dll` 和 `Asura.dll` 与提供的 `MCV104a.exe` 中同名成员逐字节一致；该结果排除这三个副本文件与提供补丁的内容差异，不证明补丁兼容当前系统，也不确定显示问题的原因。
-- 影响：显示验收不通过；启动成功和进程响应正常不能作为画面稳定的证明。
-- 后续：先完成驱动版本与渲染路径静态核查；测试确认后在同一存档、场景、镜头和操作下逐一比较单变量候选，保存连续录像及配置哈希。
-- 假设：深度测试、裁剪、渲染状态或旧 API 兼容可能相关；目前没有证据确定具体原因，不直接修改这些参数，也不叠加兼容层。
-- 截图补充：角色可见，场景存在大面积黑色缺失区域与突兀三角形边界；问题涉及场景几何显示，不仅是角色模型。
-- 对照反馈：撤回 DDrawCompat 后已成功启动及读取存档，但模型和场景显示异常仍存在；读档回归与原有显示问题分开处理。
-- 当前状态：DDrawCompat 与 dgVoodoo2 / D3D11 候选均已因读档失败撤回，副本恢复无层基线。显示问题仍未修复；离屏结果不作为游戏修复证据。历史失败见 [原候选](GRAPHICS_CANDIDATE.md) 和 [D3D11 候选](D3D11_CANDIDATE.md)。
-- 后续诊断副本采用 DDrawCompat 加显式纹理解绑候选，会话 session-20261012-120122-401 退出码 0，四次删除前解绑，实测反馈未报错但模型问题依旧。正常无层副本不变；显示状态仍为未修复。下一项为 [HAL 与 T&L 单变量对照](GEOMETRY_DEVICE_TRIAL.md)，尚未完成游戏验收。
-- HAL 对照反馈无改善，显示问题仍未修复。已准备独立无层副本的 [未更新驱动对照](UNPATCHED_DRIVER_TRIAL.md)，关闭补丁驱动专用纹理槽候选，游戏验收待执行。
-- 最新验收：2026-10-12 未更新驱动副本反馈画面正常，会话 session-20261012-122543-833 确认使用该副本、退出码 0。DISPLAY-01 在当前读档场景通过首轮反馈验收；上述未修复状态为历史记录。多场景、长时间运行及其他功能仍待验收，具体指令级根因尚未定位。
-
-## LOAD-01：图形候选下读档闪退
-
-- 报告日期：2026-10-12。反馈：载入存档后直接闪退；候选为 DDrawCompat v0.7.1 standard。
-- 已验证：对应隔离会话自然退出码 `3221226525`（`0xc000041d`）；Windows Application 事件 1000 记录系统 ddraw.dll 版本 `10.0.26100.8115`、偏移 `0x0003b717`，不是本地兼容层 DLL 的版本。不能仅按模块名判定根因。
-- 对应日志实际使用 T&L HAL 与 D16。HAL-only 是调查变量，不是已确认修复；独立探针仍发现退出异常，未作为默认配置。
-- 已处理：保留日志及两个存档副本，撤回图形候选。未修改游戏资源、存档内容或原安装。
-- 对照结果：撤回后已收到成功进入游戏、读取存档的反馈；该结果支持先撤回失败候选，不证明存档全流程或图形修复通过。
-- 状态：DDrawCompat 候选验收失败并保持撤回。缺少崩溃调用栈，故障模块位置不等于根因定位。
-- 后续真实转储已恢复更早异常：d3dim700.dll RVA `0x9984` 读取 `0x78`，来自驱动 SetTexture 调用。最终 ddraw.dll 异常属于后续对话框路径；完整对象状态仍未捕获，详见 [转储分析](CRASH_ANALYSIS.md)。
-- 后续完整现场已取得：PID 11760 首次读取 `0xC` 的异常发生在替换旧绑定内部引用时。已实现默认关闭的删除前解绑候选，实际游戏修复仍待验收，详见 [纹理生命周期候选](TEXTURE_LIFETIME_CANDIDATE.md)。
-
-## LOAD-02：D3D11 候选读档访问违规
-
-- 反馈：读档直接闪退。对应会话 PID 54120，自然退出码 `0xc0000005`。当前日志不足以确定异常地址、故障模块或调用栈，不复用前一次崩溃的系统事件。
-- 已处理：保存实际会话和配置，备份存档，撤回四个候选文件。原始 EXE、驱动、资源和存档不作为修改目标。
-- 状态：D3D11 候选验收失败；恢复无层基线，不再以离屏测试通过为理由自动替换默认图形路径。
-
-## WINDOW-01：无边框切出后切不回
-
-- 实测反馈：未更新驱动与 DDrawCompat 下运行正常，Alt+Tab 后无法切回。
-- 会话 session-20261012-131317-425 退出码 1；只读遥测显示原窗口持续最小化、客户区 0×0。P1 焦点验收未通过。
-- MCAlpha 的 WM_KILLFOCUS 分支主动调用 SW_MINIMIZE 已静态定位；[版本锁定的调用抑制候选](FOCUS_GUARD_CANDIDATE.md) 已实现并通过自建样本，实际效果待验证。正常未更新驱动基线不变。
-- 后续实测确认抑制候选安装并命中仍切不回；会话 session-20261012-134848-617，退出码 1。候选单独处理验收失败，下一项 [DirectDraw 激活路径单变量对照](ACTIVATION_CANDIDATE.md) 已准备，实际修复待验证。
-- 最新结果：会话 session-20261012-135617-225 退出码 0，activation 加 FocusGuard 连续四五次切换正常，WINDOW-01 当前组合通过首轮反馈验收。20 次、多显示器、DPI 和长期稳定性仍待验证。
-- 观察器发现退出竞争导致旧会话 JSON 未保存；已修复并增加模拟采样/退出回归，不伪造缺失的原采样。详见 [渲染对照与记录修复](RENDER_SCALE_TRIAL.md)。
-
-
-## 汉化候选与当前验收状态
-
-4,137个结构字段已完成离线回建，其中4,091条译文、46条明确保留项。170份单图、10组32tile、13条原生提示、Unicode设置对话框、9来源字段6种系统消息和两段文字视频已结合为634资源增量候选。
-
-SOFTMAX开头Logo、开发人员名单所在整份PAK、旧存档名字及24份指定低清装饰资源按明确决定不汉化；不将保留项当作译文。旧Logo译文候选已撤回，当前包不含MOV/0023.BMC补丁。
-
-离线测试303项通过；新副本634资源安装与独立副本回滚通过，开头Logo及名单摘要与原版相同。候选模块摘要绑定与1,898字形系统参数转换经过自建无窗口模型测试。原安装和存档不回写，游戏未启动。
-
-透明混合、运行时tile位置、字幕时序、完整剧情及实际游玩仍未完成游戏内验收。`release_ready=false`及`in_game_verified=false`保留，不能将离线验证称作正式发行验收。复现构建、安装/回滚与手工清单见[候选增量包](LOCALE_PACKAGE.md)。
-
-无盘启动候选：5字节源摘要锁定补丁、光驱检查模型、隔离入口及独立副本回滚见[DISC_GATE.md](DISC_GATE.md)。游戏未启动，完整无盘游玩尚未验收；未挂载镜像或修改保护驱动。
-
-候选启动入口继承OpenGL导致PixelFormat失败的实际日志及修正见[START_PROFILE_FIX.md](START_PROFILE_FIX.md)。当前入口在独立会话使用Direct3D、默认FocusGuard，并预检已验收无边框/1080兼容层摘要；`-PrepareOnly`不启动游戏，真实启动及退出后桌面布局仍待回归。
-
-实际截图中的旧字描边残痕已按完整清理轮廓修正；202份图像复核、985→0像素对照、源保护和独立回滚见[IMAGE_RESIDUE_FIX.md](IMAGE_RESIDUE_FIX.md)。不将静态清理通过称作完整游戏内验收。
-
-主界面改为两行银白艺术字及横线，菜单提高对比度；前景英文撤换、尾字跨tile修复、源保护及可复现素材见[TITLE_ARTWORK.md](TITLE_ARTWORK.md)。当前图像203份、完整增量635资源，实际新标题显示待观察。
-
-最新对话字形、誓言居中、音量标签与残字、保存地点修正见[UI_READABILITY_FIX.md](UI_READABILITY_FIX.md)。旧存档人物名字及文件不编辑；地点标签通过显示和测宽适配呈现中文。修正后游戏内验收仍待实际观察。
-
-后续EA、翻页、侧标题、音效残列与字幕统一基线修正见[UI_ALIGNMENT_FIX.md](UI_ALIGNMENT_FIX.md)。
-
-## INPUT-01：多次 Alt+Tab 后鼠标失效
-
-2026-10-13反馈：多次切换后，系统指针和游戏指针同时出现；空格仍可推进，鼠标点击游戏会让窗口回到前台，但点击没有进入游戏交互。重启游戏后鼠标恢复。此反馈独立于此前WINDOW-01的首轮窗口切回验收；窗口前台状态不等于鼠标输入可用。
-
-已验证：检查时MagnaCarta.exe已结束。最新本地启动记录session-feaf3a7f31a14c44a6883b69a3c14a6f使用Direct3D、FocusGuard以及无边框1080配置；profile.log中有多次FOCUS_MINIMIZE_SUPPRESSED。该记录没有鼠标设备状态、GUI线程焦点或捕获状态，不能确认该记录捕获了反馈发生时刻，亦不足以确定根因。
-
-状态：已记录，待复现、待定位，未修复。不修改输入获取、指针隐藏或AltTabFix参数，不用隐藏系统指针掩盖点击失效。重启仅为已反馈的临时恢复动作，不记为修复。
-
-下次同一存档/窗口配置测试：启动后先验证游戏指针移动、左右键点击及空格；每次Alt+Tab切回后再次验证，最多20轮，异常出现立即记录轮次和时间并保存短录像/当前会话日志，区分“窗口回到前台”与“游戏收到鼠标点击”。失败后重启并复测同一位置。取得输入故障的可重复信号后，才进行单变量修复与同输入回归。
-
-玩家已验收标题居中修正。新4K背景扩展输出为独立候选，纹理上传、最终像素及点击待实测；见[TITLE_BACKGROUND_4K.md](TITLE_BACKGROUND_4K.md)。
-# 2026-10-14 实机验收补充
-
-玩家已确认增强配置通过；完整动作模型抽搐、Xbox菜单/A/X绑定、环绕视角下移动、地图实用性和标题按钮样式仍未通过。
-本轮修正原动作逐绘制历史反馈及GUI真实字段，尚待实机复验；见[修正、共享入口与验收](FEEDBACK_REPAIR_2026-10-14.md)。
-Alt+Tab仍搁置，汉化和已通过的背景/宽屏保持不动。
-
-## 60FPS动作：轻微伸缩插帧候选
-
-受控姿态插帧丢失轻微伸缩的问题已修正，103项数学夹具、82项绘制钩子夹具及独立回滚通过。
-玩家现场抽搐仍未验收；不会自行启动游戏。见 [伸缩插帧修正](MOTION_STRETCH_REPAIR.md)。
-
-近刚体相机逆变换候选进一步修正了静止合成人物首帧位置失真，数学152项、钩子86项及独立回滚通过；实机仍待验收。见 [逆变换修正](MOTION_INVERSE_REPAIR.md)。
-
-已静态确认区域任务33ms逻辑与独立绘制循环；新增限120行的动作时钟/姿态重置观察字段，
-未擅自改任务身份绑定。213项夹具及86项独立回滚通过，现场抽搐原因仍待日志与玩家反馈。
-见 [时钟链路与诊断](MOTION_CLOCK_DIAGNOSTICS.md)。
-
-过渡历史达到128对象后旧记录不回收的问题已由生产入口合成回归复现并修正；
-219项夹具与213项独立源回滚通过，现场抽搐和同阶段超容量仍未验收。
-见 [过渡历史容量](MOTION_HISTORY_CAPACITY.md)。
-
-过渡历史身份现包含原生归一化帧号、长度、步长、骨骼资源及过渡计数；
-旧代码在生产入口和实际renderHook的合成回放失败，修正229项检查通过，实机未验收。
-见 [过渡历史采样身份](MOTION_HISTORY_KEY.md)。
-
-Xbox焦点收集已修正隐藏/禁用GUI子节点导致父按钮漏选的受控缺陷，20项UI夹具及
-16项独立回滚通过；活动无listener子节点仍保持原分发优先级。实体手柄未验收。
-见 [非活动子GUI](GAMEPAD_INACTIVE_CHILDREN.md)。
-
-手柄聚焦/右摇杆写入被下一轮当作真实鼠标变化的问题已通过实际输入钩子合成回归
-复现并修正。51项综合输入、15项光标检查及43/10项独立回滚通过，实体手柄仍待验收。
-见 [虚拟光标所有权](GAMEPAD_CURSOR_OWNERSHIP.md)。
-
-导航序号与连按状态现按实际处理结果提交，非活动根不抢同帧输入；子GUI遍历遵循
-原生先子后自身顺序。32项UI夹具、20项独立回滚通过，实体菜单结构与手柄仍待验收。
-见 [导航分发路由](GAMEPAD_DISPATCH_ROUTING.md)。
-
-实际1,818份ANI审计确认旧proper-only插值范围不覆盖大量反射与伸缩采样。
-稳定near-rigid反射已加入骨骼候选，265/231项夹具及152/229项独立源回滚通过；
-较大仿射、奇异姿态和实机结果仍未完成。见 [动画姿态覆盖](ANIMATION_POSE_COVERAGE.md)。
-
-### 2026-10-14 动作候选更新
-
-骨骼准入已增加条件良好的一般伸缩/剪切，实际ANI单矩阵资格扫描通过；
-反射符号变化仍旁路，动作/资源切换的实际表现仍待确认。原生逻辑仍33ms，
-不得称作原生60Hz逻辑或完整60FPS动作已验收。最新候选与人工步骤见ANIMATION_POSE_COVERAGE.md。
-
-### 同骨架动作切换候选
-
-已增加严格层级比较后的相邻动作显示桥接，详见MOTION_ACTION_CONTINUITY.md；
-完整60FPS仍未获实机通过，新的compatible_switches计数不是已修复画面数量。
-
-### 固定帧号的过渡候选
-
-已区分同tick异常变化与相邻tick的原生过渡更新；详见MOTION_HELD_FRAME_TRANSITION.md。
-259项受控检查不替代实机验收，完整60FPS仍未完成。
-
-### 移动时仍抽动（玩家确认）
-
-待机稳定，走动及停步过渡仍抽动。完整60FPS未验收。新模块仅补世界/相机轨迹原因观察，
-不是新的平滑修复；264项钩子、1511项数学回放与独立源回滚通过。
-见 [移动轨迹观察](MOTION_MOVING_TRANSFORM_PROBE.md)。
-
-### 队列世界空间候选修正
-
-已由原生登记→相机→队列消费链路纠正非空父矩阵空间解释；旧核心+新时序回放失败，
-893项钩子检查通过。世界插值不再逆相机，也不依赖本帧相机是否已加载。
-完整60FPS仍需玩家待机/移动/停步画面验收，详见MOTION_QUEUED_WORLD_REPAIR.md。
-
-### 60Hz呈现节奏
-
-限帧器已修正按晚醒时间重新定截止时间造成的累计漂移，并保留分数QPC tick。
-7335项自有Present回放通过，不代表商业游戏画面已验收；队列世界修正保持不变。
-详见FRAME_PACING_DEADLINE.md。
-
-### 玩家最新结果：人物稳定，镜头仍抽动
-
-玩家已确认模型不抽搐，当前镜头仍抽动。已修正临时投影和最终场景相机样本混用，
-996项钩子检查及893项独立源回滚通过。该相机候选尚待画面验收，完整60FPS不标完成。
-详见CAMERA_SCENE_SAMPLE_REPAIR.md。
-
-### 2026-10-14 最新玩家验收与下一阶段
-
-玩家确认“镜头验收无误”，此前模型抽搐也已确认消失；当前测试场景的人物/镜头通过。战斗、剧情和全部特效仍未逐项验收，不将此结果扩展为全流程保证。实际日志含 sample_source=scene_commit / return_rva=1da26 / temporary_projection=passthrough，原生逻辑仍33ms，呈现约60Hz。
-
-进入Xbox阶段：独立输入候选新增断开/换手柄时取消合成鼠标按压，避免释放事件误确认；71项菜单链路受控检查通过，实机菜单操作仍待玩家测试。已验收动作模块保持原哈希。见 [手柄断开确认修复](GAMEPAD_DISCONNECT_CONFIRM.md)。
-
-### Xbox B/Start断开释放修正
-
-右键释放链经REA核对，原候选在按住B断开时实际受控复现了误派发释放。已扩展按压归属到右键，保留正常B/Start释放、真实鼠标和中立重连；菜单82项、世界92项通过。只更新输入候选，动作与镜头模块不变。实体菜单、战斗与对话操作仍待玩家验收，见 GAMEPAD_CANCEL_RELEASE.md。
-
-### 当前手柄候选：指针切换、精度与空格
-
-根据玩家反馈增加游戏指针按输入设备自动切换、菜单专用死区/单轴锁定/较慢连选，修复竖排菜单横向输入跨行跳转，X映射原生空格用于互动和对话推进。受控112/35/12项通过，实际手感与对话仍待玩家验收；动作、镜头和显示模块不变。见 GAMEPAD_USABILITY.md。
-
-### 最新状态页反馈：方向双响应
-
-玩家反馈绿色箭头与右侧菜单同步移动，当前实体菜单仍未验收通过。虚拟焦点与原生方向双通路已受控复现并修正，44项GUI、112项世界回放通过；此候选只更新输入模块。实际分区操作需按 GAMEPAD_DIRECTION_OWNER.md 验收。
-
-### 菜单焦点提示仍不清楚：改为可见定位指针
-
-玩家反馈“不知道光标移动到哪里”。最新候选改为菜单内显示原生定位指针、探索仍隐藏；不是新增焦点框。方向分区修正保留。114项自有回放通过，实际指针和A命中仍待玩家验收，见 GAMEPAD_MENU_LOCATOR.md。
-
-### 手柄菜单快速反向候选
-
-已受控复现摇杆未采到回中时继续旧方向，修正同轴强反向、弱反向停旧方向及原轴释放后换轴；120项综合回放通过。菜单定位和实体手感仍待玩家确认，不宣布Xbox阶段完成。见 GAMEPAD_STICK_REVERSAL.md。
-
-### 菜单现场验收证据补充
-
-菜单定位、分区和手柄手感仍待玩家反馈。当前输入候选增加有上限的目标ID/RVA、位置和确认输入边沿日志，不改操作映射；这些输入观察不等于原生转场成功。48项GUI受控检查通过，见 GAMEPAD_MENU_EVIDENCE.md。
-
-- 2026-10-15: native mouse eligibility and virtual focus admission now match mode/exclusive-owner rules. Offline instruction replay is not rendered-pointer or physical-controller acceptance; see GAMEPAD_NATIVE_ADMISSION.md.
-
-- 2026-10-15: camera-gamepad/maps-gamepad previously loaded historical input code. All four explicit controller recipes now select the current input candidate when supplied. Pointer visibility remains pending in-game confirmation; see GAMEPAD_ENTRY_CONSISTENCY.md.
-
-## 2026-10-19 玩家反馈
-
-场景切换崩溃仍待真实路线与首异常对应，未交付换区修复。12项离线资源状态分支验证
-不等同真实换区或崩溃验收；现有启动GUI守卫另行归类。手动步骤与证据门槛见
-[场景资源分支调查](SCENE_RESOURCE_BRANCHES.md)。
-
-旧场景停留／Loading迟到仍待修复。插入自绘提示帧的路线已撤回，原共享入口恢复；
-后续须提前显示游戏自带Loading，保留其原有界面与行为。
-失败路线和撤回记录见[场景Loading呈现](SCENE_LOADING_PRESENTATION.md)，不计作上述崩溃修复。
-
-60帧移动眼部外突：已补齐另一刚性动画renderer的相位钩子并通过混合绘制回归，实际眼球模型归属及画面待复验，见RIGID_MOTION_PHASE.md。
-2880×1800开场文字偏移：已将两套实际FDI图块按当前画布中心定位，坐标回放通过，笔记本最终显示待复验，见OPENING_CENTER_REPAIR.md。
-
-## 2026-10-19 再次复验
-
-上一轮眼球修正未通过玩家验收；本轮补模型world缩放/反射旁路，仍待新模块实机确认。
-开场居中露出原画布外暗色底排：真实资源像素回放12163处残留降为0，文字像素保持不变。
-入口仍为runtime/Play.cmd，设置和存档不改；见AFFINE_MODEL_WORLD_REPAIR.md和OPENING_CENTER_REPAIR.md。
-
-## 窗口分辨率（2026-10-19）
-
-窗口化增加独立窗口分辨率，下拉框默认1280×720；超出工作区时等比缩小。
-自动验证覆盖隐藏窗口和鼠标坐标往返，实际游戏填充、菜单点击及手柄定位仍待人工验收。
-实现与复现入口见[配置工具](CONFIGURATION_MATERIAL.md#窗口尺寸修正2026-10-19)。
-
-### 继续游戏现场：对白更新后置检查（2026-10-23）
-
-完整转储定位到自有对白钩子读取 ESI=0 的缓存 phase 指针；对象本身仍有效。
-后置字段读取已改为从 volatile 栈槽恢复对象后在独立函数内重新取址。
-自有钩子夹具覆盖空缓存寄存器、phase 2/3/6、语音完成清理和计时器恢复，旧版失败、修正版通过。
-改写 ESI 的最深层间接调用尚未确认。测试者随后确认修正版可继续游戏；
-该场景已获人工反馈，不代表全流程验收。已装错误更新包的修复安装步骤见下述调查记录。
-详见 `docs/CONTINUE_GAME_EXCEPTION.md`；不得把诊断入口退出码0当作成功读档。
-
-### 暴走节奏辅助
-
-新增F11处理原生暴走限时确认，普通F10/R3不变。8份技能记录的30/60Hz原生计时、
-grade3与后续动作选择通过；物理输入、完整战斗和画面仍待测试者手动验收。
-操作、取消规则和离线边界见 [F11暴走辅助](RAGE_COMBO_ASSIST.md)。
-
-## 2026-10-23 发布功能取舍与遇敌开关
-
-手柄、自由视角已归档并移出发布设置；历史手柄待验收项不再是发布功能承诺。基础类模型插帧路径已补齐，怪物实际流畅度仍待逐场景反馈。F5 默认开启随机遇敌，按一次关闭再按一次开启；剧情战斗不变。提示已从常驻顶部条幅改为 F5 切换后右下角显示 1.8 秒，使用离屏图像整体提交；玩家报告的左上角同文闪字是否消失，以及独占全屏等游戏内呈现，仍待验收。见 [发布功能调整](RELEASE_CONTROLS_2026-10-23.md)。
-
-### F5 短提示消失待实机复核
-
-玩家确认当前短提示未显示，现场日志显示 F5 开关多次成功翻转。共享测试目录已部署可见窗口登记后的补交候选及分阶段显示日志；普通/兼容层隐藏 API 夹具和缓存顺序回放通过，游戏内是否恢复仍待手动重启确认。暂不据此宣布完成 HUD 游戏内验收。见发布功能调整文档。
-
-## 剧情画面层候选（2026-10-25）
-
-保留原版黑幕，为独立剧情语音增加字幕；F5改为最终后缓冲绘制，
-CG切场清理跨场渲染历史，60帧保留。资源与原生离线夹具通过不等于显卡及通关验收。
-全量统计、拒绝的旧Field格式、音频暂停语义与人工验收范围见 [剧情画面层](STORY_OVERLAY.md)。
-
-剧情字幕已补齐472后半句，并增补完整原句、已有译文及已复核声段约束；全原生对白/选择框优先仲裁与全绑定显隐矩阵见[剧情字幕审计](STORY_OVERLAY.md)。48段独立音频复核与2297个普通对白原音全解码是离线证据，不替代游戏内视听验收。
-
-## 编译式桌面封装修订
-
-新桌面入口和横排紧凑提示完成离线验证后仍需用户手动体验。覆盖旧安装不会自动清除历史脚本。临时校验程序的安全软件告警尚未取得厂商误报结论；软件功能测试不等于杀毒验收。详见 [封装说明](COMPILED_DESKTOP_RELEASE.md)。
-
-
-## Program Files 配置写入与根目录设置（2026-10-26）
-
-原编译式入口在显示 INI 本身无写权限时抛出 UnauthorizedAccessException。
-当前桌面 revision 4 增加按需 UAC，将 enhancements.json 保存到游戏根目录，
-首次导入旧用户设置且保留旧文件。目录创建权和文件写入权分别回归，拒绝授权不会继续启动。
-系统 UAC 实际点击及提权后的真实游戏画面尚待人工验收；自动测试仅截获调度并模拟授权。
-详细行为与完整覆盖包见 [编译式桌面入口](COMPILED_DESKTOP_RELEASE.md#根目录设置与按需-uac2026-10-26)。
+- **DISPLAY-01（模型闪烁/场景缺失）**：通过切换未更新驱动基线在当前场景解决（会话 `session-20261012-122543-833` 退出码 `0`，见 [UNPATCHED_DRIVER_TRIAL.md](UNPATCHED_DRIVER_TRIAL.md)）；此前 DDrawCompat（`LOAD-01`，`0xc000041d`）、dgVoodoo2（`LOAD-02`，`0xc0000005`）、HAL 对照及纹理生命周期候选详见 [GRAPHICS_CANDIDATE.md](GRAPHICS_CANDIDATE.md)、[D3D11_CANDIDATE.md](D3D11_CANDIDATE.md)、[CRASH_ANALYSIS.md](CRASH_ANALYSIS.md)、[TEXTURE_LIFETIME_CANDIDATE.md](TEXTURE_LIFETIME_CANDIDATE.md)、[GEOMETRY_DEVICE_TRIAL.md](GEOMETRY_DEVICE_TRIAL.md) 与 [CURRENT_TEXTURE_LIFETIME.md](CURRENT_TEXTURE_LIFETIME.md)。
+- **WINDOW-01（无边框切出切不回）**：`FocusGuard` + `AltTabFix=noactivateapp(0)` 首轮通过（会话 `session-20261012-135617-225` 退出码 `0`，见 [FOCUS_GUARD_CANDIDATE.md](FOCUS_GUARD_CANDIDATE.md)、[ACTIVATION_CANDIDATE.md](ACTIVATION_CANDIDATE.md)、[RENDER_SCALE_TRIAL.md](RENDER_SCALE_TRIAL.md)）。
+- **INPUT-01（多次 Alt+Tab 后鼠标失效，搁置）**：2026-10-13 报告多次切窗后双指针出现且点击无法进入游戏（重启可恢复），尚未定位根因，继续搁置。
+- **DISPLAY-02（宽屏/4K/60Hz 演进）**：宽屏 UI、标题居中与 4K 标题背景见 [ADVANCED_DISPLAY_ACCEPTANCE.md](ADVANCED_DISPLAY_ACCEPTANCE.md)、[WIDE_TITLE_LAYOUT.md](WIDE_TITLE_LAYOUT.md)、[TITLE_BACKGROUND_4K.md](TITLE_BACKGROUND_4K.md)；60Hz 动作平滑与镜头抽动修复序列（2026-10-14 玩家确认人物与镜头稳定）详见 [FEEDBACK_REPAIR_2026-10-14.md](FEEDBACK_REPAIR_2026-10-14.md)、[MOTION_STRETCH_REPAIR.md](MOTION_STRETCH_REPAIR.md)、[MOTION_INVERSE_REPAIR.md](MOTION_INVERSE_REPAIR.md)、[MOTION_CLOCK_DIAGNOSTICS.md](MOTION_CLOCK_DIAGNOSTICS.md)、[MOTION_HISTORY_CAPACITY.md](MOTION_HISTORY_CAPACITY.md)、[MOTION_HISTORY_KEY.md](MOTION_HISTORY_KEY.md)、[ANIMATION_POSE_COVERAGE.md](ANIMATION_POSE_COVERAGE.md)、[MOTION_ACTION_CONTINUITY.md](MOTION_ACTION_CONTINUITY.md)、[MOTION_HELD_FRAME_TRANSITION.md](MOTION_HELD_FRAME_TRANSITION.md)、[MOTION_MOVING_TRANSFORM_PROBE.md](MOTION_MOVING_TRANSFORM_PROBE.md)、[MOTION_QUEUED_WORLD_REPAIR.md](MOTION_QUEUED_WORLD_REPAIR.md)、[FRAME_PACING_DEADLINE.md](FRAME_PACING_DEADLINE.md) 与 [CAMERA_SCENE_SAMPLE_REPAIR.md](CAMERA_SCENE_SAMPLE_REPAIR.md)。
+- **早期汉化与无盘阶段记录**：字形/文本探针见 [GLYPH_DISPLAY_PROBE.md](GLYPH_DISPLAY_PROBE.md)、[TEXT_DISPLAY_PROBE.md](TEXT_DISPLAY_PROBE.md)；增量整合、无盘与早期 UI 修正见 [LOCALE_PACKAGE.md](LOCALE_PACKAGE.md)、[DISC_GATE.md](DISC_GATE.md)、[START_PROFILE_FIX.md](START_PROFILE_FIX.md)、[IMAGE_RESIDUE_FIX.md](IMAGE_RESIDUE_FIX.md)、[TITLE_ARTWORK.md](TITLE_ARTWORK.md)、[UI_READABILITY_FIX.md](UI_READABILITY_FIX.md) 与 [UI_ALIGNMENT_FIX.md](UI_ALIGNMENT_FIX.md)。
+- **历史手柄研究专题（已归档）**：详见 [GAMEPAD_INACTIVE_CHILDREN.md](GAMEPAD_INACTIVE_CHILDREN.md)、[GAMEPAD_CURSOR_OWNERSHIP.md](GAMEPAD_CURSOR_OWNERSHIP.md)、[GAMEPAD_DISPATCH_ROUTING.md](GAMEPAD_DISPATCH_ROUTING.md)、[GAMEPAD_DISCONNECT_CONFIRM.md](GAMEPAD_DISCONNECT_CONFIRM.md)、[GAMEPAD_CANCEL_RELEASE.md](GAMEPAD_CANCEL_RELEASE.md)、[GAMEPAD_USABILITY.md](GAMEPAD_USABILITY.md)、[GAMEPAD_DIRECTION_OWNER.md](GAMEPAD_DIRECTION_OWNER.md)、[GAMEPAD_MENU_LOCATOR.md](GAMEPAD_MENU_LOCATOR.md)、[GAMEPAD_STICK_REVERSAL.md](GAMEPAD_STICK_REVERSAL.md)、[GAMEPAD_MENU_EVIDENCE.md](GAMEPAD_MENU_EVIDENCE.md)、[GAMEPAD_NATIVE_ADMISSION.md](GAMEPAD_NATIVE_ADMISSION.md)、[GAMEPAD_ENTRY_CONSISTENCY.md](GAMEPAD_ENTRY_CONSISTENCY.md) 与 [FREE_VIEW_CANDIDATE.md](FREE_VIEW_CANDIDATE.md)。

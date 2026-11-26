@@ -1,24 +1,24 @@
 # 单份游戏数据与共享运行模块
 
-> 本页为专项与历史记录；当前源码构建、外部输入和发布状态以[构建说明](../BUILDING.md)为准。
+> [!NOTE]
+> 本页为目录布局专项与历史迁移记录；当前源码构建、外部输入和发布状态以 [BUILDING.md](../BUILDING.md) 为准。
 
-2026-10-14。此布局取代历史 `build/*-game` 验收副本。历史文档用于研究记录，
-其中旧本机入口、调试输出和回滚副本不再保留，也不再作为功能更新依赖。
+记录日期：2026-10-14。该布局用于取代历史上分散的 `build/*-game` 验收副本。各历史研究文档保留作参考，其中的旧本机入口、调试输出和冗余回滚副本不再保留。
 
-## 本机目录
+## 本机运行目录结构
 
 ```text
 runtime/
   data/                   唯一可运行游戏数据，含当前使用的存档
-  modules/                自有launcher和显示/现代输入动作/纹理/相机/地图模块
-  config/                 可编辑增强设置、GUI、五种显示配置、52字节基础设置
-  maps/                   地图功能实际使用的169份图层和元数据，不是调试截图
-  art/                    当前4K标题资产母版与对应资源摘要，供重建/后续美术修改
-  saves-import/           旧副本中去重后的独有存档及来源索引，不是游戏回滚副本
-  build-inputs/           重建原生字体/系统消息所需的两个生成头文件
-  dependencies/           原研究/验证Python依赖的一份副本
-  cache/                  最近一次运行所需的小型设置/日志，覆盖使用，不创建session副本
-  maintenance/            小型迁移/清理验证记录，无完整游戏备份
+  modules/                自有 launcher 与显示 / 现代输入动作 / 纹理 / 相机 / 地图模块
+  config/                 可编辑增强设置、GUI、五种显示配置、52 字节基础设置
+  maps/                   地图功能实际使用的 169 份图层与元数据
+  art/                    当前 4K 标题资产母版及对应资源摘要，供重建与后续美术修改
+  saves-import/           旧副本中去重后的独有存档与来源索引
+  build-inputs/           重建原生字体与系统消息所需的两个生成头文件
+  dependencies/           研究与验证所需的 Python 依赖副本
+  cache/                  最近一次运行的小型设置与日志（覆写使用，不累积 session 副本）
+  maintenance/            小型迁移与清理验证记录（无完整游戏备份）
   Play.cmd
   Configure.cmd
   Play-motion.cmd
@@ -28,22 +28,19 @@ runtime/
   Play-maps.cmd
 ```
 
-不同功能入口始终指向 `runtime/data`。各模块独立保留版本和文件摘要；
-动作与手柄使用相同的现代化模块，但通过独立配置选择功能，不复制游戏数据。
-其它模块维持已有候选版本，本轮仅迁移，不把目录整合当作功能Bug修复。
-已知A/X绑定、相机移动、地图实用性及剩余60FPS问题仍按玩家反馈推进。
+所有功能入口均指向同一份 `runtime/data`，避免为每个特性重复复制整套游戏。各模块独立维护版本与文件摘要：
 
-`Play.cmd`读取当前增强配置；`Configure.cmd`修改同一份配置。
-`Play-baseline.cmd`关闭现代动作/手柄候选。
-显示入口 `Play-render4k/wide4k/fps60/combined.cmd` 可单独对照显示。
-纹理、相机和地图入口分别选择对应模块及功能开关。环境变量在启动结束后恢复。
-所有入口共用游戏运行检查和互斥锁；不同功能不可同时启动同一数据。
+- `Play.cmd` 读取当前增强配置，`Configure.cmd` 修改同一份配置。
+- `Play-baseline.cmd` 关闭现代动作/手柄候选，用于对照。
+- `Play-render4k.cmd` / `Play-wide4k.cmd` / `Play-fps60.cmd` / `Play-combined.cmd` 用于单独对照显示配置。
+- 纹理、相机和地图入口分别启用对应模块及功能开关；环境变量在启动结束后恢复。
+- 所有入口共用游戏运行状态检测与会话互斥锁，防止同时启动同一游戏目录。
 
-## 校验和升级
+## 校验与重建
 
-启动器校验支持的游戏版本、标题资源、模块、配置代码和显示配置；
-只修改已知显示INI，不绕过未知版本守卫。不再依赖第二份原版游戏目录的实时校验。
-实际游戏和模块版本摘要在本机 `runtime/runtime.json` 中。
+启动器校验受支持的游戏版本、标题资源、模块、配置代码与显示配置，仅修改已知显示 INI，不再依赖第二份原版目录的实时比对。当前游戏与模块摘要记录在本机 `runtime/runtime.json` 中。
+
+预检命令（`-VerifyOnly` 仅校验不启动游戏）：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File runtime/Start.ps1 -Recipe configured -VerifyOnly
@@ -51,12 +48,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File runtime/Start.ps1 -Recipe mo
 powershell -NoProfile -ExecutionPolicy Bypass -File runtime/Start.ps1 -Recipe maps -VerifyOnly
 ```
 
-`VerifyOnly`不启动商业游戏。启动守卫通过不代替实机验收。
-每次新增或修正功能，只构建相关源代码、更新对应自有模块及摘要、运行预检；
-禁止为每个功能重新复制整套游戏。`tools/prepare_shared_runtime.py`只生成小型运行包，
-不复制或删除游戏数据；唯一数据的迁移单独执行。
-
-原生重新构建：
+原生模块重建与测试：
 
 ```powershell
 cmake -S src/runtime -B build/native -A Win32 -DNATIVE_FONT_DATA_HEADER="$PWD/runtime/build-inputs/native_font_data.h" -DSYSTEM_MESSAGE_RULES_HEADER="$PWD/runtime/build-inputs/system_message_rules.h" -DWORKSPACE_EXE_SHA256=6046b29600b5e009903b3495bd11df0b4d89fc3545adde028193ea9fbff8d4de -DLOCALE_ENGINE_SHA256=5c701de93af6267b959c49e6927bee525bc0f3c68c8c6f51413515d13809d427
@@ -65,31 +57,26 @@ $env:PYTHONPATH="$PWD/runtime/dependencies"
 python -m unittest discover -s tests
 ```
 
-原安装光盘镜像/升级补丁 `game/` 是重建来源，不是第二份可运行游戏目录；保留。
-源码、语言数据、依赖许可和美术源资产保留；完整商业数据和自有生成DLL不推到GitHub。
+`tools/prepare_shared_runtime.py` 仅生成小型运行包，不复制或删除游戏数据。`game/` 中的原版安装光盘镜像与升级补丁作为重建来源保留。仓库仅提交源码、语言数据、依赖许可与美术源资产，不提交完整商业数据或编译产物 DLL。
 
-## 清理边界
+## 空间清理边界
 
-用户已明确要求直接释放空间，不保留历史调试、截图和游戏回滚副本。
-先推送源码并确认远端HEAD一致，迁移必要数据和独有存档，再删除
-`build/`、`out/`、`dist/` 中除最新统一测试 ZIP 外的产物，以及唯一游戏目录中废弃的旧入口、session、备份运行目录。
-不建立另一份全量备份。删除后的旧副本及调试证据不可从本机恢复；
-源码历史仍在GitHub，必要的构建输入和当前数据留在新布局。
+为释放磁盘空间，先确保源码已推送且与远端 `HEAD` 一致、必要数据与独有存档已迁移，再清理 `build/`、`out/`、`dist/` 中除最新统一测试 ZIP 外的历史产物，以及旧入口、历史 session 和备份运行目录。原版 `game/` 光盘与补丁、`runtime/data` 及必要构建输入保留在本地。
 
-## Shared launcher log reuse (2026-10-14)
+## Shared Launcher Log Reuse (2026-10-14)
 
-Verified: StartShared reused cache/profile.log, while workspace_launcher refuses an existing log. Its verify-only branch returns before that check, so engine hash preflight did not prove launch readiness. The shared entry now removes only that single prior session log under the existing session mutex and running-game exclusion, before real launch. Verify-only preserves it. Directories and reparse points are rejected; other logs, saves and game assets are untouched. Repeated-cache tests execute the actual PowerShell preparation block without launching the game. Game startup remains manual acceptance.
+`StartShared` previously reused `cache/profile.log` across runs, while `workspace_launcher` rejects an existing log file. Because the verify-only branch returned before that check, engine hash preflight did not guarantee launch readiness. The shared entry now removes only that single prior session log under the existing session mutex and running-game guard immediately before a real launch, while `-VerifyOnly` preserves it. Directories and reparse points are rejected, and all other logs, saves, and game assets remain untouched. Repeated-cache tests execute the actual PowerShell preparation block without launching the game.
 
 ## 单份最新测试包清理（2026-10-19）
 
-`Clean-generated.cmd` 保留 `dist/MagnaCarta-unified-test*.zip` 中修改时间最新的一份，
-删除旧包、已解压包、构建/隔离测试/回滚副本与工具、测试的 Python 缓存。
-同时间按名称升序选择，找不到统一测试 ZIP 时停止；删除前统一检查路径、链接和已跟踪文件。
-原版 `game/` 光盘与补丁、当前 `runtime/data`、存档、配置、模块、依赖及研究记录保留。
-运行清单引用的 `data/*.cmd` 等入口同样保留，不按扩展名判作旧文件。
+`Clean-generated.cmd` 保留 `dist/MagnaCarta-unified-test*.zip` 中修改时间最新的一份（时间相同时按名称升序选取；未找到统一测试 ZIP 时停止），删除旧包、已解压目录、构建/隔离测试/回滚副本及工具与测试的 Python 缓存。原版 `game/`、`runtime/data`、存档、配置、模块、依赖、研究记录及运行清单引用的 `data/*.cmd` 均受保护。
 
-预览：`powershell -NoProfile -ExecutionPolicy Bypass -File tools/CleanupGenerated.ps1 -PlanOnly`。
-执行仍要求源码已提交并与远端 main 一致、游戏和启动器已退出、运行资源与存档摘要通过。
-预览不删除文件；执行记录保留测试包路径和 SHA-256，清理后再次核对包摘要。
-验证：`python -m unittest discover -s tests -p test_cleanup_generated.py -v`，
-在临时本地 Git 仓库验证保留一包、存档保护、预览、无包停止和已跟踪文件保护，不启动游戏。
+```powershell
+# 预览清理计划（不删除文件）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/CleanupGenerated.ps1 -PlanOnly
+
+# 运行清理脚本单元测试（在临时本地 Git 仓库中验证）
+python -m unittest discover -s tests -p test_cleanup_generated.py -v
+```
+
+实际执行清理前会核验源码已提交且与远端 `main` 一致、游戏与启动器已退出、运行资源与存档摘要通过；清理记录保存保留包的路径与 SHA-256，并在清理后二次校验包摘要。

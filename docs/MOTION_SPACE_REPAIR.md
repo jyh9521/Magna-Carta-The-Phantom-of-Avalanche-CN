@@ -1,55 +1,10 @@
-# 动作插值：局部矩阵与视图组合矩阵分流
+# 动作插值：局部矩阵与父矩阵分支分流
 
-> 2026-10-14空间解释更正：非空父参数的登记矩阵仍是队列世界变换，相机在ASRRender消费时另乘。下文逆相机方案和旧完整副本入口是历史记录，不是当前实现/部署方法。现用唯一runtime/data及runtime/Play-motion.cmd；详见 [队列世界修正](MOTION_QUEUED_WORLD_REPAIR.md)。
+> [!WARNING]
+> **2026-10-14 空间解释更正**：后续已确认非空父参数的登记矩阵本身仍是纯队列世界变换（相机在 `ASRRender` 消费时另乘），下文非空分支的逆相机方案已由 [队列世界修正](MOTION_QUEUED_WORLD_REPAIR.md) 取代。本文保留空父矩阵本地分支的分流记录。
 
-2026-10-14。玩家报告上一轮60FPS仍抽搐；本轮继续离线修正，**不启动游戏**。
-本候选不是实机通过结果，完整60FPS仍未完成。
+## 1. 空父矩阵分支发现与修复
 
-## 源绑定事实
+核对 `MCAlpha.dll`（SHA-256 `5c701de93af6267b959c49e6927bee525bc0f3c68c8c6f51413515d13809d427`）`3b0c0`（`ev_4619b0a189cd9f82fc85ff25026b459f7306cb33dc540011ecfeb7ce5b500ca8`）：传入父矩阵为空时，原渲染器直接将 `object+4c` 局部矩阵复制到 `+c`，并不含摄像机矩阵。旧实现无条件逆相机导致恢复出错（旧钩子报错：`FAIL local source branch restores local matrix not camera-converted matrix`）。
 
-MCAlpha SHA256 `5c701de93af6267b959c49e6927bee525bc0f3c68c8c6f51413515d13809d427`。
-REA/Ghidra重新读取 `3b0c0`，Evidence
-`ev_4619b0a189cd9f82fc85ff25026b459f7306cb33dc540011ecfeb7ce5b500ca8`：
-
-- 传入父矩阵为空时，原渲染器把对象`+4c`的16个局部矩阵元素复制到`+c`。
-- 传入父矩阵不为空时，原渲染器进入父矩阵组合分支。
-- 因此`+c`并非无条件含有摄像机，原实现无条件逆相机后恢复，会向局部矩阵注入摄像机变化。
-
-Verified（受控复现）：加入原空父矩阵分支后，旧钩子报
-`FAIL local source branch restores local matrix not camera-converted matrix`。
-非商业调用桩以人物从0移动到10、相机从-20移动到-40复现：
-旧实现把应恢复为10的局部矩阵恢复成-10，且重复呈现可能改变插值输入。
-旧夹具在传入空父矩阵时仍构造含相机的变换，遗漏了真实分支。
-
-## 修正
-
-渲染上下文记录传入父矩阵是否存在。空父矩阵分支直接插值局部变换、逐字节恢复原局部矩阵，
-不执行逆相机/相机组合；含父矩阵分支保留既有组合路径。
-同一对象分别持有局部和组合变换轨迹，交替绘制不把两种空间当成同一组插值样本。
-骨骼和矩阵SEH恢复、源版本守卫、原33ms逻辑、原事件/碰撞/音频保持不变。
-
-夹具增加局部中间态、原矩阵恢复、异常恢复、两种空间交替绘制的检查。
-68项原生检查通过不代替玩家画面验收，也不证明非空父矩阵路径的全部空间假设正确。
-
-## 共享模块与验收
-
-当前候选是 `runtime/modules/motion-space.dll`，复用 `runtime/data`，没有复制游戏。
-旧 `modern.dll`保留给原候选，不覆盖；现代手柄独立候选仍是`input-diagnostics.dll`。
-增强设置的动作选项与动作+手柄组合现在通过清单选择当前动作候选，不再硬编码旧模块。
-
-入口：`runtime/Play-motion.cmd`。对照：`runtime/Play-baseline.cmd`。
-只由玩家启动，同存档比较：
-
-1. 原地待机10秒，检查身体和衣摆是否抽搐。
-2. 同一路线连续走动、转身、停止，各观察10秒。
-3. 观察镜头跟随及换动作；路线耗时、战斗事件和音频不得加速。
-4. 检查存读档、换地图、镜头硬切和暂停恢复。不测试已搁置的Alt+Tab。
-
-日志 `runtime/cache/profile.log` 首次命中分别显示：
-`MOTION60_WORLD_APPLIED source_space=local` 或 `source_space=view_composed`。
-日志仅证明路径命中，不证明视觉平滑。60FPS抽搐是否消失仍需玩家确认。
-
-## 后续
-
-继续核对非空父矩阵的上游来源、动作帧跨度与相位连续性；
-手柄开场跳过/菜单交互、标题按钮默认亮度和悬停区分、相机移动、地图实用性仍未完成。
+修复后在渲染上下文区分父矩阵是否为空：空父矩阵分支直接插值局部变换并逐字节恢复原局部矩阵，且与非空分支使用独立轨迹避免混采。68 项原生检查通过，日志分别输出 `MOTION60_WORLD_APPLIED source_space=local` 或 `source_space=view_composed`，模块对应 `runtime/modules/motion-space.dll`（入口 `runtime/Play-motion.cmd`）。

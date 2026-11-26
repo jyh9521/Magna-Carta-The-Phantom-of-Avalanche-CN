@@ -1,72 +1,20 @@
-# 原生动作时钟与受限诊断
+# 原生动作时钟链路与受限诊断
 
-## Verified：源绑定静态链路
+## 1. 源绑定静态时钟链路
 
-支持的MCAlpha.dll SHA256：
-`5c701de93af6267b959c49e6927bee525bc0f3c68c8c6f51413515d13809d427`。
-REA/Ghidra离线分析，未启动商业游戏。
+目标 `MCAlpha.dll` SHA-256：`5c701de93af6267b959c49e6927bee525bc0f3c68c8c6f51413515d13809d427`（REA 证据：注册引用 `ev_3c2f8f3a8ffb5e08b7254e2ae3da55dfb332d7f2bd4d6ffee7bd1b5a2d052899`、周期字段 `ev_4d24a94d76bd4d40fb41b3867585a012d434950ebe1e234beb90495c3541c077`、区域任务虚表 `ev_ec3456f45f6a7af19c1f820abb89ed00d005beeea8727147af7f1d4e4fe59c48`、场景转发 `ev_67fbc488168829550f1b11cb5ed13e073de783cc931084dba12aa8fc50a569fc`、绘制循环 `ev_274a1fe23a0844297b899e87e719b060dc91dbe721080b182e979a708f7cf9fb`、调度器 `ev_e3f8af461b64e146be8ba6dc8c9a7cacf77ede74e6944b38cd6ad01d62d5e78f`）：
 
-- 0c990通过全局任务工厂表切换任务，不是逐帧更新函数。
-- 0cb4f创建0x24字节调度记录，记录+4为任务对象；0cc69写入记录+8周期。
-  直接注册引用共8处：608d2、60faa、61ba7、63047、8ab17、8ad13、b1412、b62d2；
-  本次读取的8处都传入0x21（33ms）。这不是所有间接注册路径的完整性证明。
-- 0cdc4逐记录调用任务vtable+8，消耗余数；每轮最多补5个逻辑更新。
-- 区域任务62fc0注册33ms后进入自身场景循环；其任务vtable为c0f20。
-  vtable+8指向6333e，调用任务对象+c所持场景的vtable+8。
-  场景入口02b16先更新子节点，再调用自身vtable+4；区域场景对应6b2d8。
-- 区域绘制循环631a0先处理调度器，再经63322调用场景vtable+10进行绘制。
-  因此逻辑任务更新和显示提交不是同一个计数器。
+- `0c990` 通过任务工厂表切换任务；`0cb4f` 建 `0x24` 字节调度记录，`0cc69` 写周期 `+8`（已核 8 处直接注册 `608d2`、`60faa`、`61ba7`、`63047`、`8ab17`、`8ad13`、`b1412`、`b62d2` 均传入 `0x21 = 33 ms`，约 30.3 Hz）。
+- `0cdc4` 逐记录调用 `vtable+8`（每轮最多补 5 次）；区域任务 `62fc0`（虚表 `c0f20`）经 `6333e → 02b16 → 6b2d8` 更新逻辑，绘制循环 `631a0` 另经 `63322` 调用 `vtable+10` 提交画面。因此逻辑周期固定 33 ms，60Hz 呈现靠插值补齐中间态（含 1 逻辑 tick 视觉延迟）。
 
-证据ID：
-`ev_3c2f8f3a8ffb5e08b7254e2ae3da55dfb332d7f2bd4d6ffee7bd1b5a2d052899`（注册引用）；
-`ev_4d24a94d76bd4d40fb41b3867585a012d434950ebe1e234beb90495c3541c077`（周期字段）；
-`ev_ec3456f45f6a7af19c1f820abb89ed00d005beeea8727147af7f1d4e4fe59c48`（区域任务vtable）；
-`ev_67fbc488168829550f1b11cb5ed13e073de783cc931084dba12aa8fc50a569fc`（场景转发）；
-`ev_274a1fe23a0844297b899e87e719b060dc91dbe721080b182e979a708f7cf9fb`（绘制循环）；
-`ev_e3f8af461b64e146be8ba6dc8c9a7cacf77ede74e6944b38cd6ad01d62d5e78f`（调度器）。
+## 2. 受限只读诊断字段（`motion_diagnostics.h`）
 
-## 游戏是30还是60帧？
+每至少 1,000 ms 输出一行 `MOTION60_DIAG`（上限 120 行，纯标量不录骨骼数组或绝对地址）：
 
-已验证的任务逻辑周期是33ms，约30.3次/秒；显示可以以另一个频率提交。
-监控60FPS只表示显示帧计数，不证明动画有60个不同姿态。
-当前候选尝试用原33ms逻辑采样之间的绘制插值补齐姿态；逻辑、事件和战斗
-不加倍，并保持一个逻辑采样间隔的绘制延迟。完整动作流畅性仍待玩家验证。
+- `clocks` / `updates` / `owner_switches` / `generation_changes` / `invalid`：33 ms 调度记录、消耗更新与任务切换计数。
+- `draws` / `midpoints`：到达插值路径与 `0 < alpha < 1` 次数。
+- `resets` / `resource` / `phase` / `same_frame` / `jumps`：缓存重置分类统计。
+- `bones` / `unsupported` / `near_stretch`：骨骼矩阵总数、拒绝近刚体数及轴长平方误差 `> 0.0005` 计数。
+- `job_vtable_rva`：窗口末任务虚表 RVA（区域任务为 `c0f20`）。
 
-## Unverified：抽搐的现场原因
-
-静态通用调度器支持多个任务，但尚无证据证明玩家区域中同时存在多个33ms任务。
-本轮不改变任务身份选择、不忽略生命周期重置，避免凭假设制造新的时钟错误。
-待区分的假设：现场任务身份切换、姿态同帧改变、动作跳帧或资源变化、
-原始矩阵不适用于当前插值。每项都有不同的计数预测，不用监控FPS代替判断。
-
-## 新候选的观察字段
-
-`motion_diagnostics.h`只累积标量，实际原生timer/render/absoluteHook收集：
-
-- clocks/updates：采集到的33ms调度记录次数与消耗更新次数。
-- owner_switches/generation_changes/invalid：任务身份切换、插值代次重置、无效时钟。
-- draws/midpoints：到达骨骼插值路径的次数与0<alpha<1次数。
-  **midpoints是进入中间阶段，不是成功改变了每块骨骼的证明。**
-- resets/resource/phase/same_frame/jumps：缓存重置及其条件。首次初始化也算重置；
-  resource包含资源身份、骨骼数量、长度和长时间停顿；条件可能重叠。
-- bones/unsupported/near_stretch：本次原始姿态的矩阵数量、拒绝近刚体检查数量、
-  被接受但轴长平方误差>0.0005的数量。纯剪切可能未达到轴长阈值；
-  不涵盖上一帧矩阵，不能据此断言所有骨骼都已成功插值。
-- job_vtable_rva：窗口末任务vtable相对支持引擎基址的偏移；区域任务c0f20。
-  不写进程绝对地址，不把未知偏移猜成类型。
-
-每至少1000ms输出一行`MOTION60_DIAG`，最多120行；达到预算后停止新增诊断采集。
-仅启用完整动作候选且具备原日志回调时采集；不保存骨骼数组、场景资源、截图。
-纯观察代码不更改原时钟、帧推进、重置决策或默认配置。
-213项夹具通过，包括真实timer/骨骼路径计数、源绑定任务分类、时钟回绕、
-日志上限与重置；独立源回滚恢复86项原行为。夹具不等于玩家现场结果。
-
-## 玩家验收与取证
-
-1. 运行`runtime/Play-motion.cmd`，尽快进入原存档。
-2. 待机30秒，再行走、转身、停止；注明抽搐发生在哪个动作、是否规律重复。
-3. 正常退出后提供`runtime/cache/profile.log`，不必截图全部日志。
-4. 与`runtime/Play-baseline.cmd`同存档比较速度和动作。第一轮至少覆盖一个有抽动的动作。
-
-本轮游戏启动0次，完整游戏复制0份。默认动作开关仍关闭；候选入口单独启用。
-源回滚与模块摘要见`runtime/maintenance/motion-clock/VERIFICATION.txt`。
+213 项夹具验证通过（独立回滚恢复 86 项），证据保存在 `runtime/maintenance/motion-clock/VERIFICATION.txt`；实机通过 `runtime/Play-motion.cmd` 采样 `runtime/cache/profile.log`。

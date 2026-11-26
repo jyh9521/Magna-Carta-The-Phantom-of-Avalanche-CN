@@ -1,94 +1,81 @@
 # Acceptance and Completion Claims
 
-This is the authority for new test results and completion statements. Existing dated results retain their original scope under [migration rules](MIGRATION.md); document adoption alone neither reruns nor upgrades them.
+This document is the authority for new test results and completion statements. Existing dated results retain original scope under [migration rules](MIGRATION.md); adopting this document alone neither reruns nor upgrades historical evidence.
 
-## 1. States and evidence
+## 1. Test States and Evidence
 
-Each test has one state: `pass`, `fail`, `not_run`, `blocked`, or `not_applicable`.
-`blocked` names the missing input or environment. `not_applicable` explains why the feature is absent and identifies the reviewer.
-Neither state counts as a pass. A test that ran unsuccessfully is `fail`, not `blocked`.
-An exception records owner, reason, affected scope, expiry/retest condition and release impact.
-Unknown input identity, data corruption, progression blockers and required failed checks block a supported release.
+Each test case has one state: `pass`, `fail`, `not_run`, `blocked`, or `not_applicable`.
 
-Minimum record:
+- `blocked` names the missing input or environment.
+- `not_applicable` explains why the feature is absent and identifies the reviewer.
+- Neither `blocked` nor `not_applicable` counts as a pass. A test that ran unsuccessfully is `fail`, not `blocked`.
+- Any approved exception records owner, reason, affected scope, expiry/retest condition, and release impact.
+- Unknown input identity, data corruption, progression blockers, and failed required checks block a supported release.
+
+### Minimum Evidence Record
 
 | Field | Required content |
-|---|---|
+| --- | --- |
 | Identity | Case ID, gate, locale, content/resource IDs |
 | Inputs | Original-input manifest hash; source revision |
 | Candidate | Commit or source-tree digest; payload/package SHA-256 |
-| Environment | OS, tool versions; emulator/hardware, renderer and settings when relevant |
-| Procedure | Exact command and input or reproducible scene/save/navigation steps |
-| Expected | Observable expected result, thresholds set before the run |
+| Environment | OS, tool versions; emulator/hardware, renderer, and settings when relevant |
+| Procedure | Exact command and input, or reproducible scene/save/navigation steps |
+| Expected | Observable expected result with thresholds set before the run |
 | Actual | Literal output/exit status or observed runtime result |
 | Evidence | Log, report, screenshot/video with scene/timestamp; evidence hash where practical |
 | Decision | State, tester/reviewer, date, issue/deviation reference |
 
-Use `not_applicable` for command exit status in a manual test, not a fabricated zero.
-Evidence MUST bind to the candidate, not merely to a similarly named build.
-Preserve shareable reports; store restricted screenshots/saves locally with a reproducible locator and access notes.
-Rerun affected cases after a change; unchanged evidence can be carried forward only with a documented dependency analysis.
+Use `not_applicable` for command exit status in manual tests rather than fabricating zero. Evidence MUST bind to the exact tested candidate, not merely to a similarly named build. Preserve shareable reports, and store restricted screenshots/saves locally with a reproducible locator and access notes. Rerun affected cases after changes; unchanged evidence can be carried forward only with documented dependency analysis.
 
-## 2. Verification gates
+## 2. Verification Gates
 
 | Gate | Minimum pass conditions | Permitted claim |
-|---|---|---|
-| G0 Input | Supported clean-input manifest matches; unsupported or unrecognized inputs rejected without writes | Inputs verified |
-| G1 Data | Contract, source freshness, required entries, encoding, tokens, lengths and terminology checks pass | Data validation passed |
-| G2 Resource | No-edit round trip at declared equivalence; changed data reads back correctly; unrelated data preserved | Resources validated offline |
-| G3 Runtime | Candidate boots; relevant text/layout/scenes, saves and transitions pass on named environments | Listed scenarios verified in-game |
-| G4 Distribution | Final downloaded/extracted package installs, upgrades, recovers and uninstalls; manifest matches tested payload | Listed release package verified |
+| --- | --- | --- |
+| G0 Input | Supported clean-input manifest matches; unsupported or unrecognized inputs are rejected without writes | Inputs verified |
+| G1 Data | Contract, source freshness, required entries, encoding, tokens, lengths, and terminology checks pass | Data validation passed |
+| G2 Resource | No-edit round trip meets declared equivalence; changed data reads back correctly; unrelated data is preserved | Resources validated offline |
+| G3 Runtime | Candidate boots; relevant text/layout/scenes, saves, and transitions pass on named environments | Listed scenarios verified in-game |
+| G4 Distribution | Final downloaded/extracted package installs, upgrades, recovers, and uninstalls; manifest matches tested payload | Listed release package verified |
 
-Gates are cumulative for a supported release, but records stay separate. A count of thousands of unit assertions is not runtime coverage.
-If byte identity is not achievable, define a canonical structural comparison, enumerate allowed differences and test runtime behavior. “Functionally equivalent” needs a reproducible test, not visual inspection of archive contents alone.
-G1 must include game-specific token/encoding checks in addition to any adopted reference validator. Compare expected IDs against the source inventory to detect missing entries and unknown target-only IDs; a self-consistent partial catalog is not full coverage.
+Gates are cumulative for a supported release, while records stay separate. Passing thousands of unit assertions is not runtime coverage. If byte-for-byte identity is not achievable, define a canonical structural comparison, enumerate allowed differences, and verify runtime behavior—"functionally equivalent" requires a reproducible test rather than visual inspection alone.
 
-## 3. Minimum matrix
+G1 must include game-specific token/encoding checks beyond any generic validator. Compare expected IDs against the source inventory to catch missing entries and unknown target-only IDs; a self-consistent partial catalog is not full coverage.
 
-- G0 (clean build): supported manifest including listed donor sets; wrong region/version; one changed byte; missing file; unlisted mixed discs; already-patched input. G4 separately tests recognized installed states for repeat/repair/upgrade.
-- G1: missing/duplicate ID; stale source review; null versus intentional empty; token count/type/order; encoding failure; byte-length boundaries including terminators.
-- G2: zero edits; one edit; multiple edits; shared strings; unknown bytes; offset/alignment/checksum consistency; truncated and malformed input.
-- G3: cold boot; menus; dialogue and branching; long/multiline text; combat/HUD; loading and scene transitions; subtitles; old/new save reload; relevant long-session and memory behavior.
-- G4: clean install; repeated install; supported upgrade; conflict; interrupted installation; insufficient space; uninstall; restore verification.
+## 3. Minimum Test Matrix
 
-Select representative contexts and critical paths from the resource inventory, not from convenience alone.
-Record each advertised game build, locale and runtime configuration. Hardware evidence and emulator evidence remain distinct.
-Set numeric memory/performance/duration limits from project measurements; do not invent universal thresholds.
-Classify a failure as original-game/emulator behavior only after a baseline comparison or label the attribution uncertain.
+- **G0 (clean build)**: supported manifest (including listed donor sets), wrong region/version, single-byte modification, missing file, unlisted mixed discs, already-patched input. G4 separately tests recognized installed states for repeat/repair/upgrade.
+- **G1**: missing/duplicate IDs, stale source review, null vs. intentional empty, token count/type/order, encoding failures, byte-length boundaries (including terminators).
+- **G2**: zero edits, one edit, multiple edits, shared strings, unknown bytes, offset/alignment/checksum consistency, truncated/malformed input.
+- **G3**: cold boot, menus, dialogue and branching, long/multiline text, combat/HUD, loading and scene transitions, subtitles, old/new save reload, long-session and memory behavior.
+- **G4**: clean install, repeated install, supported upgrade, conflict handling, interrupted installation, insufficient disk space, uninstall, and restore verification.
 
-## 4. Coverage accounting
+Select representative contexts and critical paths from the resource inventory rather than convenience alone. Record each advertised game build, locale, and runtime configuration, keeping hardware evidence and emulator evidence distinct. Derive numeric memory/performance/duration limits from project measurements instead of inventing universal thresholds. Classify a defect as original-game or emulator behavior only after a baseline comparison, or mark the attribution uncertain.
 
-Maintain a versioned inventory covering text tables, executable constants, scripts, image text, video subtitles, dynamic/fallback text and remaining unknown sources.
-Each unit has a stable ID, type, location, scope (`included`, `excluded`, `undetermined`), exclusion reason, review state and runtime evidence reference.
-Choose units per content type: strings for catalogs, assets/regions for images, cues or scenes for video. Report different units separately.
+## 4. Coverage Accounting
 
-For a frozen included inventory of N units:
+Maintain a versioned inventory covering text tables, executable constants, scripts, image text, video subtitles, dynamic/fallback text, and remaining unknown sources. Each unit records a stable ID, type, location, scope (`included`, `excluded`, `undetermined`), exclusion reason, review state, and runtime evidence reference. Choose units per content type (strings for catalogs, assets/regions for images, cues or scenes for video) and report different units separately.
 
-- Translation coverage = units with an intentional translated/empty/keep-source disposition / N.
-- Review coverage = units reviewed against the current source / N.
-- Runtime coverage = units observed on the candidate, including verified generated variants / N.
+For a frozen included inventory of $N$ units:
 
-Show counts with percentages; `N = 0` is `not_applicable`, not 100%.
-List excluded and undetermined counts alongside the denominator. A runtime sample covers only the sampled units.
-Keep-source and intentionally empty decisions need reasons and review; they are not missing translations.
-Residual-source-language searches are heuristics with false positives and missed image/dynamic text. They do not establish whole-game coverage.
+- **Translation coverage** = units with an intentional translated/empty/keep-source disposition / $N$.
+- **Review coverage** = units reviewed against the current source / $N$.
+- **Runtime coverage** = units observed on the candidate (including verified generated variants) / $N$.
 
-## 5. Release decision
+Report counts alongside percentages (`N = 0` is `not_applicable`, not 100%), and list excluded and undetermined counts next to the denominator. A runtime sample covers only the sampled units. Keep-source and intentionally empty decisions require reasons and review, and do not count as missing translations. Residual-source-language searches are heuristics prone to false positives and missed image/dynamic text; such searches never establish whole-game coverage.
+
+## 5. Release Readiness Labels
 
 | Label | Required evidence |
-|---|---|
+| --- | --- |
 | Research / prototype | Actual gate states and limitations; no claim of general playability |
-| Test release | G0-G2 for changed resources, named G3 smoke cases, applicable installer checks; remaining gaps disclosed |
-| Supported release | All required G0-G4 cases pass; critical/high-impact defects resolved; accepted lower-impact issues listed |
-| Complete for declared scope | Supported release plus 100% translation and review coverage of included units; full declared runtime plan completed, with observed-unit coverage stated separately; exclusions and unknown discovery limits stated |
+| Test release | G0–G2 for changed resources, named G3 smoke cases, applicable installer checks; remaining gaps disclosed |
+| Supported release | All required G0–G4 cases pass; critical/high-impact defects resolved; accepted lower-impact issues listed |
+| Complete for declared scope | Supported release plus 100% translation and review coverage of included units; full declared runtime plan completed with observed-unit coverage stated separately; exclusions and discovery limits documented |
 
-The test-release label does not permit known corruption or known progression-blocking behavior to be described as usable.
-A completed sampled runtime plan is not 100% observed-unit coverage. A claim that every included unit was verified in-game requires runtime coverage of 100%; otherwise publish the exact sample/plan scope.
-For this baseline or a standalone tool without game inputs/runtime, report document/tool verification separately; G0-G4 game results are not applicable until a game integration exists.
-“Complete for declared scope” is not proof that undiscovered resources do not exist. Reserve a whole-game claim for a defensible full inventory and coverage record.
-Fixing a known issue requires a regression result and a tested candidate, not just a code change.
+The test-release label never permits describing known corruption or progression blockers as usable. Completing a sampled runtime plan is not 100% observed-unit coverage; claiming every included unit was verified in-game requires 100% runtime coverage. For a standalone tool or baseline without game inputs/runtime, report document/tool checks separately—G0–G4 game results remain `not_applicable` until game integration exists. "Complete for declared scope" does not prove no undiscovered resources exist. Closing a known issue requires a regression result on a tested candidate, not merely a code edit.
 
-## 6. Completion report template
+## 6. Completion Report Template
 
 ```text
 Candidate/source revision:

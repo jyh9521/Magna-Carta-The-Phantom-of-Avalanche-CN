@@ -1,45 +1,41 @@
 # 高级显示首轮实现与证据
 
-## 第二轮玩家反馈修正（2026-10-13）
+> [!NOTE]
+> 2026-10-13 第二轮根据玩家反馈新增了 [宽屏 UI 画布](WIDE_UI_CANVAS_CANDIDATE.md)、[标题状态可见性](MENU_VISIBILITY_CANDIDATE.md) 与 [骨骼局部姿态插值](ANIMATION_60_RESEARCH.md)。下文首轮“无插值”描述为历史状态；第二轮仍仅含骨骼局部姿态插值，不包含世界位移、朝向与摄像机插值。
 
-首轮4K获玩家确认；宽屏扩展区色差/UI仍停留旧边界、监控60但动作30、所有模式标题按钮在启动/退出残留。第二轮源码加入：[UI画布](WIDE_UI_CANVAS_CANDIDATE.md)、[标题状态可见性](MENU_VISIBILITY_CANDIDATE.md)、[骨骼局部姿态插值](ANIMATION_60_RESEARCH.md)。下文首轮“无插值”的描述为历史状态。第二轮仅骨骼插值，不包含世界位移/朝向/摄像机。
+## 1. 第二轮玩家反馈修正（2026-10-13）
 
-REA实证：UI根渲染 `0x52008b34`（ev_5b8d8ba1ab019c2b13a5c33f9ab30834896f42cf885427d66314b3cf1111479b）按全局宽高做居中变换；过渡色盒构造 `0x520579f3`（ev_692178bb533aabebe47c643f3c8e17c9532ee563c788dc46a24a032683e2084a）使用相同全局宽高。扩展全局虚拟画布可共同覆盖两侧，实体窗口宽度保留原值；色差实机消失仍待复验。完整REA源锁定记录保存在 `build/display-feedback-evidence/rea-evidence.json`。
+首轮 4K 渲染已获确认，同时暴露三项问题：宽屏扩展区色差与 UI 仍停留在旧边界、监控 60 FPS 但人物动作仍像 30 FPS、所有模式下标题按钮在启动/退出过渡期残留。
 
-三项补丁只在独立运行副本更新项目自有DLL/launcher；商业模块磁盘字节、资源、翻译数据、存档及原入口不修改。Asura.dll新增全文件源锁 `f81e7c458d43b77210311499b39b9be2c4895e3a3b356d2e848b6e84210d2557`，配合内存入口/调用点/虚表/IAT守卫。已安装状态重复调用保持幂等；未知状态拒绝。回滚还原上一轮运行工具，候选内资源不回写。
+- **REA 静态证据**：UI 根渲染 `0x52008b34`（`ev_5b8d8ba1ab019c2b13a5c33f9ab30834896f42cf885427d66314b3cf1111479b`）按全局宽高居中变换；过渡色盒构造 `0x520579f3`（`ev_692178bb533aabebe47c643f3c8e17c9532ee563c788dc46a24a032683e2084a`）读取同一全局宽高。扩展全局虚拟画布可覆盖两侧区域，同时保留实体窗口原宽度（色差消除仍待实机复验）。完整 REA 记录位于 `build/display-feedback-evidence/rea-evidence.json`。
+- **源锁与幂等边界**：三项补丁仅更新独立运行副本内的自有 DLL 与 launcher，不改动商业模块磁盘字节、资源、译文、存档或原入口。`Asura.dll` 新增全文件源锁 `f81e7c458d43b77210311499b39b9be2c4895e3a3b356d2e848b6e84210d2557`，配合入口/调用点/虚表/IAT 守卫；重复安装幂等，未知状态拒绝，回滚还原上一轮工具。
 
-2026-10-13：提供基准、2160行4:3、16:9宽屏4K、60Hz呈现、组合五个独立入口。汉化源数据与现用游戏副本不修改，手柄挂起。[玩家验收与恢复](ADVANCED_DISPLAY_ACCEPTANCE.md)。以下是候选实现，不是全流程游玩验收。
+本轮交付基准、2160 行 4:3、16:9 宽屏 4K、60Hz 呈现与组合五个独立入口，验收与恢复见 [玩家验收指南](ADVANCED_DISPLAY_ACCEPTANCE.md)。
 
-## 源版本与REA发现
+## 2. 源版本与 REA 发现
 
-原MCAlpha.dll：`79e4c3d6af4afb2b75367a2b26fd8450ad25fa9f738612ea96809e312d33cb6f`；本轮实际汉化模块磁盘摘要：`5c701de93af6267b959c49e6927bee525bc0f3c68c8c6f51413515d13809d427`。未更新AsrD3DDrv.dll：`00d443327abf56c94f9f088515ab29be63bab9650771a5cacdcef20ab85eff29`。launcher锁定全文件，内存安装再核对映像、指令及重定位虚表槽，未知输入拒绝。
+- 原版 `MCAlpha.dll`：`79e4c3d6af4afb2b75367a2b26fd8450ad25fa9f738612ea96809e312d33cb6f`
+- 本轮汉化 `MCAlpha.dll`：`5c701de93af6267b959c49e6927bee525bc0f3c68c8c6f51413515d13809d427`
+- 未更新 `AsrD3DDrv.dll`：`00d443327abf56c94f9f088515ab29be63bab9650771a5cacdcef20ab85eff29`
 
-Verified（REA/Ghidra 12.1.4静态反编译）：驱动构造器将虚表设为driver+0x1a5a8；352槽（RVA0x1ab28）为0x300085cd的四double透视函数。FOV转换度到弧度，传入1/aspect；this+0x58=0x1701时更新投影矩阵并提交D3D。5槽（RVA0x1a5bc）为UpdateFrame函数RVA0x3262。完整源绑定证据留在build/advanced-display-evidence/paused-rea-evidence.json，不提交完整商业模块。
+启动器先校验全文件摘要，内存安装时再核对映像、指令及重定位虚表槽，遇未知输入即中止。
 
-High-confidence deduction（同SHA的PE映射/Capstone指令与虚表对应）：MCAlpha+0x1d4f1调用352槽，四double来自摄像机对象；前面将宽高比存入camera+0x18，RVA0x1d4b5原6字节为`dd5a188b45fc`（fstp double[edx+18];mov eax,[ebp-4]）。该字段与投影的值流建立，但全场景裁剪消费者与UI比例没有完成运行验证。
+- **已验证（REA / Ghidra 12.1.4）**：驱动构造器将虚表设为 `driver+0x1a5a8`；第 352 槽（RVA `0x1ab28`）为 `0x300085cd` 四 `double` 透视函数，将 FOV 转为弧度并传入 `1/aspect`，当 `this+0x58 == 0x1701` 时更新投影矩阵并提交 D3D；第 5 槽（RVA `0x1a5bc`）为 `UpdateFrame`（RVA `0x3262`）。完整证据保存在 `build/advanced-display-evidence/paused-rea-evidence.json`。
+- **高置信推断（同 SHA PE 映射 / Capstone）**：`MCAlpha+0x1d4f1` 调用第 352 槽，四个 `double` 来自摄像机对象；此前在 RVA `0x1d4b5`（原 6 字节 `dd5a188b45fc`，即 `fstp double [edx+18]; mov eax, [ebp-4]`）将宽高比写入 `camera+0x18`。全场景裁剪消费者与 UI 比例尚未在实机全量验证。
 
-## 2160行与宽屏
+## 3. 2160 行渲染与 16:9 真宽屏
 
-4K模式只改变DDrawCompat渲染目标盒为3840x2160。保持4:3时预测2880x2160；宽屏模式配置16:9并启用源绑定的摄像机/投影适配，目标预测3840x2160。均不修改桌面显示模式。实际尺寸受GPU上限及图形配置影响，必须通过运行日志/捕获确认。
+- **4K 渲染**：仅将 DDrawCompat 渲染目标盒调整为 `3840×2160`（保持 4:3 时预测内部 `2880×2160`，16:9 宽屏预测 `3840×2160`），不修改桌面显示模式；实际尺寸以运行日志为准。
+- **宽屏投影**：摄像机存储点 6 字节内存跳转将原 4:3 aspect 转为 16:9，保留其他比例、通用寄存器、EFLAGS 与原字段写入；驱动透视入口另设保底，仅对近似 4:3 且 `mode == projection` 的调用生效，不重复放大已是 16:9 的参数。FOV 与 Near/Far 不变，目标为保持垂直视野并扩展水平视野，驱动其他矩阵/正交入口原样透传。
+- **已知边界**：全场景裁剪/遮挡、特殊镜头、菜单/HUD/字幕、视频比例与鼠标坐标在首轮尚未完整覆盖；2160 行渲染也不会将原始贴图或视频变为新高清素材。
 
-摄像机存储点的6字节内存跳转将原4:3 aspect转换为16:9，保留其他比例、通用寄存器、EFLAGS与原字段写入；驱动透视入口独立保底，只改近似4:3且矩阵mode=projection的aspect，不重复扩大已是16:9的参数。FOV、Near/Far不改，目标为保持垂直视野、扩展水平视野而非拉伸3D主体。驱动其他矩阵/正交入口保持原指针与参数。
+## 4. 60Hz 呈现与逻辑计时
 
-未验证：引擎所有裁剪/遮挡、特殊镜头、菜单/HUD/字幕布局、视频宽高比和鼠标坐标。在16:9呈现下2D元素可能仍拉伸，保留该验收缺口，不宣称已解决完整宽屏UI。原始纹理和视频不会因2160行渲染变成新高精度素材。
+- **已验证（REA）**：对象计时器 `0x5200cdc4` 使用 `timeGetTime`，在 `elapsed + accumulator` 超过 `interval` 后累积真实耗时，单次最多执行 5 次固定回调（每次扣除 `interval`），已定位注册间隔均为 33 ms。为避免逻辑加速，不修改 33 ms 注册值，也不虚拟化系统时间。
+- **呈现解耦**：仅将 RVA `0xce5c` 的等待分支 `77` 改为 `eb`，保留后续回调比较、消耗与速度倍率；RVA `0xcecc` 的调试 FPS 倒数对 0 ms 特殊返回 0 以防除零。驱动 `UpdateFrame` 返回后，通过 QPC 与高分辨率可等待定时器（[QueryPerformanceCounter](https://learn.microsoft.com/en-us/windows/win32/api/profileapi/nf-profileapi-queryperformancecounter)、[CreateWaitableTimerExW](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-createwaitabletimerexw)）按约 16.67 ms 节奏限速，不使用全局 `timeBeginPeriod` 或替换 `Sleep`；暂停或长停顿后重置呈现 deadline。
+- **遥测与夹具**：每 120 次 `UpdateFrame` 输出 `RENDER_PACING update_frame_hz`（反映驱动调用节奏而非 GPU 帧率）。1 分钟夹具模拟下，30Hz 绘制 1,800 次与 60Hz 绘制 3,600 次对应的 33 ms 逻辑回调均为 1,818 次。首轮未实现模型/摄像机插值，仅标记为“60Hz 呈现、原逻辑步长候选”。
 
-## 60Hz呈现与逻辑计时
+## 5. 控制开关与离线验证
 
-Verified（REA）：实际对象计时器0x5200cdc4使用timeGetTime，等待elapsed+accumulator超过interval，之后累积真实elapsed，并最多执行5次固定callback，每次扣interval。已定位注册点仍为33ms。直接33→16会提高callback频率，因此没有改这些注册值，也没有虚拟化时间。
-
-本候选只将RVA0xce5c的等待分支`77`改为`eb`，保留后续callback比较/消耗与速度倍率。系统timeGetTime原样保留；RVA0xcecc的调试FPS倒数计算单独处理0ms为0，避免无等待时产生无穷值，并不把0ms伪造成逻辑时间，也不对多个timer强行逐一等待。驱动UpdateFrame原方法执行后通过QPC与高分辨率等待对象按约16.67ms节奏返回。没有全局timeBeginPeriod、Sleep替换或系统时钟倍率。依据[Microsoft QPC](https://learn.microsoft.com/en-us/windows/win32/api/profileapi/nf-profileapi-queryperformancecounter)及[等待对象](https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-createwaitabletimerexw)。暂停/长停顿重置呈现deadline，不凭这点声称已消除游戏原有5次补偿丢弃规则。
-
-每120个UpdateFrame调用输出`RENDER_PACING update_frame_hz`；这是该驱动方法的调用节奏，不是GPU帧率或全逻辑计数实测。夹具模拟一分钟：30Hz绘制1800次与60Hz绘制3600次时，33ms逻辑都执行1818次。实体呈现、非timer的逐绘制更新和音画仍需实测。
-
-明确未完成：模型/摄像机运动插值，所有动画完整60FPS化。当前只能标记“60Hz呈现、原逻辑步长候选”，不能标记“全游戏真60FPS已验收”。
-
-## 控制与验证
-
-`--display-profile`显式选择五模式；配置SHA必须与模式完全匹配；未知driver/layer拒绝。与TextureLifetime、现代手柄实验互斥。baseline/render4k不安装透视/计时补丁，环境中的wide/render60标志显式归零。进程退出内存改动撤销，磁盘商业代码保持原字节。
-
-`advanced_display_fixture`使用自建PE32内存映像、虚表和可执行调用桩，验证摄像机字段原版/16:9/非标准/回滚、driver投影/正交分流、返回值、等待分支、未知字节拒绝、33ms逻辑模型及真实QPC限速。没有执行商业引擎代码。Python回归覆盖五模式hash、入口守卫、PrepareOnly、失败恢复与存档保护。
-
-交付完整副本，五个CMD仅由用户手动启动；PrepareOnly不启动游戏。启动失败自动恢复已知配置到baseline，遇到未知哈希保留现场。独立源代码回滚、候选配置回滚和原副本不变的验证见本轮VERIFICATION.txt。
+- `--display-profile` 显式选择五种模式，配置 SHA 须与模式严格匹配，且与 `TextureLifetime`、现代手柄实验互斥；`baseline` 与 `render4k` 不安装透视/计时补丁，进程退出即撤销内存改动，磁盘商业代码不变。
+- `advanced_display_fixture` 通过自建 PE32 映像、虚表与调用桩验证摄像机宽高比、驱动投影/正交分流、返回值、等待分支、未知字节拒绝、33 ms 逻辑模型及真实 QPC 限速；Python 回归覆盖五模式哈希、入口守卫、`PrepareOnly`、失败恢复与存档保护。独立源码回滚与配置回滚结果记录在本轮 `VERIFICATION.txt`。

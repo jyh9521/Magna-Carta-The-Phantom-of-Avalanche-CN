@@ -1,21 +1,16 @@
 # Issue Lifecycle and Evidence Standard
 
-Actual current and historical issues remain in [KNOWN_ISSUES](KNOWN_ISSUES.md). This specification neither closes nor reopens an issue by itself.
+Active and historical issues for this project live in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). This document defines tracking fields and evidence rules.
 
-## Independent fields
+## 1. Tracking Fields
 
-- Status: `open`, `investigating`, `partially_fixed`, `fix_pending_verification`, `fixed_in_development`, `fixed_in_release`, `deferred`, `wont_fix`.
-- Severity: `critical`, `high`, `medium`, `low`, `cosmetic`.
-- Attribution: `localization`, `original_game`, `emulator`, `other_mod`, `unknown`.
-- Attribution confidence: `verified`, `high_confidence_deduction`, `unverified_hypothesis`.
-- Workaround: separate description, not a lifecycle status.
-- Affected versions/platforms/locales/scenes: explicit sets, not statuses.
+- **Status**: `open`, `investigating`, `partially_fixed`, `fix_pending_verification`, `fixed_in_development`, `fixed_in_release`, `deferred`, `wont_fix`.
+- **Severity**: `critical`, `high`, `medium`, `low`, `cosmetic` (reflects player impact, not fix effort; corruption and progression blockers block release under [ACCEPTANCE.md](ACCEPTANCE.md)).
+- **Attribution**: `localization`, `original_game`, `emulator`, `other_mod`, `unknown`.
+- **Attribution confidence**: `verified`, `high_confidence_deduction`, `unverified_hypothesis`.
+- **Workaround** & **Affected versions/platforms/locales/scenes**: tracked separately from lifecycle status.
 
-An issue can be open, high severity and emulator-specific at the same time.
-Treat corruption and progression blockers as release blockers under [acceptance](ACCEPTANCE.md).
-Severity reflects impact, not effort to fix.
-
-## Issue template
+## 2. Issue Template
 
 ```text
 Issue ID and title:
@@ -32,12 +27,9 @@ Fix revision / regression case / verification result:
 First release containing the verified fix:
 ```
 
-Use `fix_pending_verification` for a proposed/code fix without a passing regression. Use `fixed_in_development` only after candidate-bound regression verification, and `fixed_in_release` only when that verified fix is shipped in an identified release.
-Record untested versions as untested, not supported. Preserve a short history after resolution.
+- Use `fix_pending_verification` for an unverified fix, `fixed_in_development` only after candidate-bound regression verification, and `fixed_in_release` only once shipped in an identified release.
+- Mark untested versions as untested rather than supported, and retain brief resolution history.
 
-## Coverage prompts
+## 3. Diagnostic Coverage
 
-Look for untranslated/wrong-context text, missing glyphs, clipping, wrapping, subtitles, audio references, script progression, saves, regional variants, loader/mod conflicts, installation, performance and memory.
-Include packaging-only failures independently of developer builds.
-Record actual resolutions, UI scales, emulator backends and settings rather than assuming a defect affects all environments. Include OS/driver/GPU/CPU dependencies when observed, and distinguish suspected causes from verified ones.
-For crashes, retain trigger, reproducibility, stack/address when available and unpatched comparison. For binary detections, record the exact file hash, build/source provenance, detection and investigation evidence; call a false positive only when supported. For proxy-loader conflicts, record the colliding DLL/module and whether chaining is verified.
+Check for untranslated/wrong-context text, missing glyphs, clipping, wrapping, subtitles, audio references, script progression, saves, regional variants, loader/mod conflicts, installation, packaging-only defects, performance, and memory. Always record actual resolution, UI scale, renderer/emulator backend, and OS/driver context. For crashes, retain trigger, reproducibility, stack/address, and unpatched comparison; for antivirus detections, record exact file hash, build provenance, and investigation evidence; for proxy-loader conflicts, identify the colliding module and chaining status.

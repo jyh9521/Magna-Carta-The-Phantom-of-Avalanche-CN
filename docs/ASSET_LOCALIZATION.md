@@ -1,64 +1,44 @@
-# Fonts, Artwork and Media Localization
+# Fonts, Artwork, and Media Localization
 
-These modules supplement the [data contract](DATA_CONTRACT.md) and [acceptance gates](ACCEPTANCE.md). Select only the modules the game uses.
+These guidelines supplement the [data contract](DATA_CONTRACT.md) and [acceptance gates](ACCEPTANCE.md). Apply only the sections relevant to the target game.
 
-## 1. Font and dynamic-character coverage
+## 1. Font and Dynamic-Character Coverage
 
-Required coverage is the union of:
+Required glyph coverage is the union of:
 
-- translated display text, verified control-code expansions and formatted UI values;
+- translated display text, verified control-code expansions, and formatted UI values;
 - intentionally retained originals and all reachable fallback text;
-- numerals, signs, units, runtime substitutions and supported player-input characters;
-- text loaded from compatible saves, optional resources and supported locale switching.
+- numerals, signs, units, runtime substitutions, and supported player-input characters;
+- text loaded from compatible saves, optional resources, and supported locale switching.
 
-Record static versus dynamic character sources. For an open input space, define supported ranges, fallback/rejection behavior and tests instead of claiming exhaustive coverage from a static corpus.
-Collect glyph requirements from parsed display text, not raw markup syntax alone.
-Verify decoding, character map, glyph generation, metrics, measurement, wrapping and rendering together.
-Record font file/hash/license, weight/size, rasterizer/version/options, atlas layout, glyph-map order, baseline and line height. Include advance widths, side bearings, kerning, proportional/fixed-width behavior and measurement/rendering scales.
-Preserve stable custom glyph IDs across updates when saves or resources depend on them; otherwise document and test a migration.
-Test fallback selection, combining sequences and missing-glyph behavior. Enable script-specific shaping, bidirectional layout and grapheme-aware operations only where required, with representative fixtures.
-Chinese line breaking and the personal sentence-ending rule are separate concerns; apply [the locale style](../locales/zh-CN/STYLE.md) to visible text.
+Distinguish static and dynamic character sources. For open input spaces, document supported character ranges, fallback/rejection behavior, and tests instead of claiming exhaustive coverage from a static corpus. Collect glyph requirements from parsed display text rather than raw markup syntax alone, and verify decoding, character map, glyph generation, metrics, measurement, wrapping, and rendering end to end.
 
-### Font acceptance
+Record font file, hash, license, weight, size, rasterizer version/options, atlas layout, glyph-map order, baseline, line height, advance widths, side bearings, kerning, proportional/fixed-width behavior, and measurement/rendering scales. Preserve stable custom glyph IDs across updates whenever saves or resources depend on those IDs; otherwise document and test a migration path.
 
-Check required characters before packaging, then observe actual runtime glyphs, spacing, clipping and readability at supported scales.
-Include long strings, punctuation, fallback text, dynamic counters and supported player/save names.
-Measure atlas/memory/performance costs against project-specific thresholds. Static coverage is not proof of correct shaping or rendering.
+Test fallback selection, combining sequences, and missing-glyph behavior. Enable script-specific shaping, bidirectional layout, or grapheme-aware logic only where needed, backed by representative fixtures. Keep Chinese line breaking separate from the sentence-ending punctuation rule, and apply [the locale style](../locales/zh-CN/STYLE.md) to visible text.
 
-## 2. Image text and texture replacements
+### Font Acceptance
 
-Inventory each image-text region by stable asset ID, source hash, text meaning/role and target locale.
-Preserve editable layers, vector/text sources or a reproducible generation recipe; record fonts and dependencies.
-When original artwork is required, generate outputs locally from documented inputs rather than depending on an unexplained edited bitmap.
+Verify required characters before packaging, then inspect actual runtime glyphs, spacing, clipping, and readability at supported scales (covering long strings, punctuation, fallback text, dynamic counters, and supported player/save names). Measure atlas, memory, and performance costs against project thresholds. Static coverage alone never proves correct runtime rendering.
 
-The design brief records:
+## 2. Image Text and Texture Replacements
 
-- lettering family/weight, outline, shadow, texture and decorative treatment;
-- text position, alignment, scale, perspective and relationship to surrounding art;
-- background reconstruction and preservation of non-text content;
-- native and HD replacement relationships, naming/hash lookup and scaling strategy;
-- approved deviations when exact style matching harms readability.
+Inventory each image-text region by stable asset ID, source hash, text meaning/role, and target locale. Keep editable layers, vector/text sources, or a reproducible generation recipe along with fonts and dependencies. When original artwork is required, build outputs locally from documented inputs instead of relying on an undocumented edited bitmap.
 
-The technical recipe records dimensions, pixel/palette format, alpha, color space, mipmaps, compression, swizzle and container metadata.
-Verify all changed mip levels and alpha edges; a correct preview PNG does not prove correct game-texture output.
-AI-generated artwork is an editable candidate, not automatically approved typography. Review spelling, glyph forms and non-text changes explicitly.
+- **Design brief**: lettering family/weight, outline, shadow, texture, decorative treatment; text position, alignment, scale, perspective, and relationship to surrounding art; background reconstruction and preservation of non-text regions; native vs. HD replacement relationships, naming/hash lookup, scaling strategy, and approved readability deviations.
+- **Technical recipe**: dimensions, pixel/palette format, alpha, color space, mipmaps, compression, swizzle, and container metadata. Verify every modified mip level and alpha edge—a clean PNG preview does not prove valid game-texture output.
+- **AI-assisted art**: treat AI-generated art strictly as an editable draft; explicitly review spelling, glyph shapes, and unintended edits to surrounding artwork.
 
-### Image acceptance
+### Image Acceptance
 
-Keep source/target side-by-side comparisons at native scale and a game screenshot of the final candidate.
-Review fidelity to the brief, spelling, legibility, placement, transparency, seams and unchanged surrounding art.
-Track asset/region coverage separately from string coverage. OCR can help discover text but does not prove complete coverage.
+Retain side-by-side source/target comparisons at native scale plus final in-game screenshots. Check brief fidelity, spelling, legibility, placement, transparency, seams, and untouched surrounding art. Track asset/region coverage separately from string coverage; OCR aids discovery but never proves complete coverage.
 
-## 3. Subtitles, video and audio references
+## 3. Subtitles, Video, and Audio References
 
-Keep editable text, timing and style independent from generated video wherever feasible.
-Record cue IDs, frame/time base, frame rate, duration, speaker, text role, maximum lines, safe region and project reading-speed limits.
-Observe actual playback for onset/offset, overlaps, clipping and audio synchronization, including after remuxing/re-encoding.
-Record codec/container, encoder/version/options, bitrate, dimensions, audio sample rate/channel layout and platform constraints; verify duration/frame count and A/V sync.
-Preserve audio/event IDs unless their mapping is verified. A display-name change must not break voice lookup.
-Narrative subtitles and dialogue retain their applicable language style; system-message subtitles are still `other` text.
+Keep editable subtitle text, timing, and styling separate from rendered video whenever feasible. Record cue IDs, frame/time base, frame rate, duration, speaker, text role, maximum lines, safe area, and reading-speed limits. Inspect actual playback for onset/offset, overlaps, clipping, and A/V sync (including after remuxing or re-encoding).
 
-## 4. Evidence record
+Record codec/container, encoder version/options, bitrate, dimensions, audio sample rate, channel layout, and platform constraints. Preserve audio and event IDs unless the mapping is fully verified—changing a display name must never break voice lookup. Narrative subtitles and dialogue follow normal language punctuation; system-message subtitles remain `other` text.
 
-For each module: source hash, editable source/recipe, tool versions, output hash, affected IDs, comparison evidence, runtime configuration, reviewer and gate result.
-Use [licensing](../LICENSING.md) for source/output redistribution decisions; keep restricted comparison media outside public release packages.
+## 4. Evidence Record
+
+For each localized asset module, record source hash, editable source/recipe, tool versions, output hash, affected IDs, comparison evidence, runtime configuration, reviewer, and gate result. Consult [LICENSING.md](../LICENSING.md) for redistribution rules and keep restricted comparison media out of public release packages.

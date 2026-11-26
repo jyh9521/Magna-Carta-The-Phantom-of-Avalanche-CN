@@ -1,31 +1,30 @@
 # Personal Chinese Translation Style
 
-This is the owner's Chinese-language preference. Apply it to Simplified or Traditional Chinese catalogs selected by the project; keep it out of locale-neutral engine logic.
-Other locales define their own punctuation policy.
+This document captures the maintainer's Chinese-language punctuation and style preferences. Apply it to Simplified or Traditional Chinese catalogs selected by the project while keeping generic engine code locale-neutral. Other locales define separate punctuation policies.
 
-## Required sentence-ending rule
+## Sentence-Ending Punctuation Rule
 
-故事文本、人物对话以外的文本里，只要一句话中间没有逗号和顿号，这个句子的最后就不要加句号。
+> 故事文本、人物对话以外的文本里，只要一句话中间没有逗号和顿号，这个句子的最后就不要加句号。
 
-Operational interpretation:
+Operational rules:
 
-1. Classify by content, not resource name. `story` and `dialogue` are exempt; `other` follows this rule. Resolve `unknown` before approval.
-2. Judge each sentence separately, not an entire record, paragraph or file.
-3. A comma means `，` or `,`; an enumeration comma means `、`.
-4. If a sentence contains none of these marks, omit its final full stop `。` (and an ASCII `.` when it really functions as a sentence-ending full stop).
-5. A comma/enumeration comma permits the normal style decision; it does not require adding a final full stop.
-6. Preserve question marks, exclamation marks and ellipses. Keep decimal points, versions, paths, extensions and other non-sentence dots intact.
-7. Ignore verified invisible control/formatting tokens when finding the visible sentence ending; preserve the tokens themselves.
-8. A closing quote/bracket after a full stop does not hide the full stop from this rule. A colon or semicolon does not count as a comma.
+1. **Classify by content, not resource name**: `story` and `dialogue` are exempt; `other` follows this rule. Resolve any `unknown` classification before approval.
+2. **Evaluate per logical sentence**: Do not judge an entire record, paragraph, or file as a single unit.
+3. **Comma definitions**: A comma means `，` or `,`; an enumeration comma means `、`.
+4. **Omit trailing full stop**: If a sentence contains none of those marks, omit its trailing full stop `。` (and any ASCII `.` acting as a sentence-ending full stop).
+5. **Commas permit but do not force full stops**: Having a comma or enumeration comma allows standard punctuation choices without requiring a trailing full stop.
+6. **Preserve other punctuation and non-sentence dots**: Keep question marks, exclamation marks, ellipses, decimal points, version numbers, file paths, extensions, and other non-sentence dots intact.
+7. **Ignore invisible tokens**: Skip verified invisible control/formatting tokens when locating the visible sentence ending, while preserving the tokens verbatim.
+8. **Quotes, brackets, colons, and semicolons**: A closing quote or bracket after a full stop does not exempt that full stop. A colon or semicolon does not count as a comma.
 
-The rule follows logical sentences, not layout lines. A newline or ellipsis alone does not prove that a new sentence begins; preserve both without discarding a comma earlier in the same sentence. Independent messages/ellipsis-ended sentences must be separated into verified spans when context establishes that boundary.
-The plain-text checker treats `。！？!?` and clear ASCII sentence-ending periods at the current quote/bracket depth as boundaries. Punctuation in a nested quote does not reset its enclosing sentence. Commas in a completed preceding sentence do not exempt the next one.
-Mixed narrative/UI content requires role-specific spans. Ambiguous quotation or dot semantics require contextual review rather than global deletion.
+The rule operates on logical sentences rather than visual line breaks. A newline or ellipsis alone does not prove a new sentence has begun; preserve both without discarding an earlier comma in the same sentence. Independent messages or ellipsis-ended sentences should be split into verified spans when context establishes a boundary.
+
+The plain-text checker treats `。！？!?` and unambiguous ASCII sentence-ending periods at the current quote/bracket depth as sentence boundaries. Punctuation inside a nested quote does not reset the enclosing sentence, and commas in a preceding sentence do not exempt the following one. Mixed narrative/UI strings require role-specific spans, and ambiguous quotes or periods require manual review rather than blind global deletion.
 
 ## Examples
 
 | Role | Before | Result |
-|---|---|---|
+| --- | --- | --- |
 | other | 保存成功。 | 保存成功 |
 | other | 请选择一个存档。 | 请选择一个存档 |
 | other | 提高攻击力；持续十秒。 | 提高攻击力；持续十秒 |
@@ -42,17 +41,16 @@ Mixed narrative/UI content requires role-specific spans. Ambiguous quotation or 
 | story | 夜色渐深。 | 夜色渐深。 |
 | dialogue | 我马上回来。 | 我马上回来。 |
 
-System/tutorial/item-description text normally uses `other`; a lore passage or spoken tutorial line may instead be story/dialogue according to actual content.
-Do not insert unnecessary commas merely to retain a final full stop.
+System, tutorial, and item-description strings normally use `other`; lore passages or spoken tutorial lines may be classified as `story` or `dialogue` based on actual content. Never insert artificial commas solely to keep a trailing full stop.
 
 ## 本项目适配与验证
 
-本次为文档迁移，没有更改现有译文、locale JSON、检查器或构建结果。旧检查器的通过结果不能证明符合新版逐逻辑句规则；具体差异见[迁移记录](../../docs/MIGRATION.md)。后续修改相关文本时，先按内容分类，再补充游戏控制码和可见文本 span 的适配及正反例；在适配完成前逐条人工复核，不使用旧自动修复批量回写。
+本次文档同步未改动现有译文、locale JSON、检查脚本或构建产物。旧版检查器的通过记录不能证明完全符合新版逐逻辑句规则（差异见 [迁移记录](../../docs/MIGRATION.md)）。后续编辑相关文本时，先按内容分类并补充游戏控制码与可见文本 span 的适配及正反用例；适配完成前逐条人工复核，不直接用旧版自动脚本批量回写。
 
-至少覆盖：中文/半角逗号、顿号、冒号/分号不豁免、同记录多句、换行/省略号不自动断句、嵌套引号、混合故事/系统片段、受保护 token、小数/版本/文件名及歧义 ASCII 末尾点。歧义标记为待复核，保留问号、感叹号、省略号和机器语法。每个有意例外记录字符串 ID、理由和维护者批准。
+回归用例应至少覆盖：中英文逗号、顿号、冒号/分号不豁免、同记录多句、换行/省略号不自动断句、嵌套引号、混合故事/系统片段、受保护 token、小数/版本号/文件名以及有歧义的 ASCII 末尾点。存在歧义时标记为待复核，保留问号、感叹号、省略号与机器语法；有意例外须记录字符串 ID、理由及维护者批准。
 
-README 和其他项目说明的解释性正文不受游戏文本句号规则约束；引述的游戏译文与翻译示例仍受约束，错误/修改前例子须标清。
+README 与其他项目说明的解释性正文不受游戏内句号规则约束；引述的游戏译文与翻译示例仍须遵守该规则，错误/修改前示例须明确标注。
 
 ## 项目用语与排版
 
-保留本项目 [TRANSLATING](../../TRANSLATING.md) 指定的术语源、人物口吻、字体、换行、数值和单位约定。新增语言在自己的 locale 层维护规则，不把中文规则写入通用引擎代码。
+继续沿用 [TRANSLATING.md](../../TRANSLATING.md) 中约定的术语源、人物口吻、字体、换行、数值与单位格式。新增其他语言时应在各自的 `locales/<locale>/` 目录维护规则，不将中文规则写入通用引擎代码。
